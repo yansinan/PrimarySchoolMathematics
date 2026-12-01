@@ -26,9 +26,18 @@ import { syncStatusLabel, syncStatusTone } from '@/sync/labels.js'
 
 defineEmits(['open'])
 
-const { status, configured, syncAvailable } = useSnapshotSync()
+const { status, configured, syncAvailable, initialized, hasBoundBefore } = useSnapshotSync()
 
-const visible = computed(() => syncAvailable && configured.value)
+/**
+ * 什么时候显示状态点：
+ *  - 已配置 → 显示（绿/蓝/橙/红）
+ *  - 曾经绑定过但现在拿不到身份（cookie 失效 / 服务不可达）→ **也要显示**，
+ *    否则用户看到「什么都没有」，根本不知道同步坏了（原实现 configured=false 就隐藏，
+ *    「需重新配对」这个红色状态永远显示不出来）
+ */
+// initialized 参与依赖：init() 之后 hasBoundBefore() 才可能有值，
+// 那时 configured 往往仍是 false（凭据失效），需要靠 initialized 触发重算
+const visible = computed(() => syncAvailable && (configured.value || (initialized.value && hasBoundBefore())))
 const label = computed(() => syncStatusLabel(status.value?.state))
 const tone = computed(() => syncStatusTone(status.value?.state, status.value?.pending))
 </script>

@@ -35,6 +35,10 @@ const syncAvailable = import.meta.env.VITE_SYNC_ENABLED !== '0'
 let sdk = null
 /** 自动同步是否已启动（避免重复 start） */
 let autoStarted = false
+/** 正在进行的 init 请求（避免并发重复握手） */
+let initPromise = null
+/** 正在进行的同步请求（用于排队而不是丢弃） */
+let inflight = null
 
 const status = ref({
   state: 'unconfigured',
@@ -149,26 +153,64 @@ function markDirty(delayMs = 2000) {
 }
 
 /**
+ * 立刻同步一轮（不等防抖）：练习整段完成、刚保存配置这类「就此刻」的时机用。
+ *
+ * 先 markDirty(0) 置上「待推送」标记（状态点立刻变橙），
+ * 再直接跑一轮；若这一瞬间已有同步在跑，会返回 busy，
+ * 但 pending 标记还在，下一轮（定时/切回前台）会把数据补推上去 ——
+ * 快照永远是全量推送，所以不会漏数据。
+ */
+function syncImmediately() {
+  if (!syncAvailable) return Promise.resolve({ state: 'unconfigured', revision: null })
+  if (!configured.value && !hasBoundBefore()) return Promise.resolve({ state: 'unconfigured', revision: null })
+  ensureSdk().markDirty(0)
+  status.value = ensureSdk().status
+  return syncNow()
+}
+
+/**
  * 恢复身份：有 cookie 会话就拿到 identity；没有就 unconfigured。
  * 连接失败不会抛错（SDK 返回 null + offline 状态）。
+ *
+ * 幂等：同一个页面生命周期里只会真正请求一次 /v1/me
+ * （App 启动、练习页、统计抽屉都会调用它），
+ * 重复调用直接返回已有 identity，避免多余的 401 噪声。
+ * 需要重新握手（注册/配对后）时传 force=true。
+ *
+ * @param {boolean} [force=false] 强制重新握手
  */
-async function init() {
+async function init(force = false) {
   if (!syncAvailable) {
     initialized.value = true
     status.value = { state: 'unconfigured', error: null, revision: 0, lastSyncAt: null, pending: false }
     return null
   }
-  const s = ensureSdk()
-  let result = null
+  if (!force && initialized.value) return identity.value
+  if (initPromise) return initPromise
+
+  initPromise = (async () => {
+    const s = ensureSdk()
+    let result = null
+    try {
+      result = await s.init()
+    } catch { /* SDK 已把状态写进 status */ }
+    identity.value = result
+    if (result?.user?.id) writeLocal(USER_ID_KEY, result.user.id)
+    initialized.value = true
+    refreshConfigured()
+    maybeAutoStart()
+    // 刷新页面时立刻跑一轮：pull → merge → import → push。
+    // start() 内部已经会 requestSync(0)，但它只在「首次启动自动同步」时执行；
+    // 已启动过（autoStarted）时这里再补一次，保证每次刷新都有一次全量同步。
+    if (configured.value) void syncNow()
+    return result
+  })()
+
   try {
-    result = await s.init()
-  } catch { /* SDK 已把状态写进 status */ }
-  identity.value = result
-  if (result?.user?.id) writeLocal(USER_ID_KEY, result.user.id)
-  initialized.value = true
-  refreshConfigured()
-  maybeAutoStart()
-  return result
+    return await initPromise
+  } finally {
+    initPromise = null
+  }
 }
 
 /** 首台设备：用预置 projectId + 用户名注册（零运维，不用手输 projectId） */
@@ -183,7 +225,7 @@ async function enrollFirstDevice() {
       requestId: createRequestId(),
     })
     // 注册响应里 Set-Cookie；init() 走 /v1/me 确认 cookie 会话后 configured 才为真
-    await init()
+    await init(true)
     writeLocal(USER_ID_KEY, result?.user?.id || '1')
     refreshConfigured()
     return result
@@ -213,14 +255,22 @@ async function enrollWithPairingCode(code) {
 /** 手动同步一轮：pull → merge → import → push */
 async function syncNow() {
   if (!syncAvailable) return { state: 'unconfigured', revision: null }
-  if (busy.value) return { state: 'busy', revision: null }
+  if (busy.value) {
+    if (inflight) {
+      try { await inflight } catch { /* 上一轮失败不阻断这一轮 */ }
+      if (!busy.value) return syncNow()
+    }
+    return { state: 'busy', revision: null }
+  }
   busy.value = true
+  inflight = ensureSdk().syncNow()
   try {
-    const result = await ensureSdk().syncNow()
+    const result = await inflight
     refreshConfigured()
     return result
   } finally {
     busy.value = false
+    inflight = null
   }
 }
 
@@ -269,6 +319,7 @@ export function useSnapshotSync() {
     enrollFirstDevice,
     enrollWithPairingCode,
     syncNow,
+    syncImmediately,
     createPairingCode,
     markDirty,
     startAutoSync,

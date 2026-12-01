@@ -118,8 +118,8 @@ export function usePracticeSaver(profileRef = null) {
       // 标记为 checkpoint，不是最终结算
       profileSnapshot: null,
     })
-    // 组边界是自然的同步点：1.5s 后推一次
-    sync.markDirty(1500)
+    // 组边界 = 「一整段练习完成」：立刻推一轮（syncImmediately 不等防抖）
+    void sync.syncImmediately()
   }
 
   /**
@@ -148,7 +148,8 @@ export function usePracticeSaver(profileRef = null) {
       profileSnapshot: null,
       completed: false,
     })
-    sync.markDirty(1500)
+    // 自定义分组的组边界：同样立刻推一轮
+    void sync.syncImmediately()
   }
 
   /**
@@ -171,8 +172,8 @@ export function usePracticeSaver(profileRef = null) {
     }
     practiceStore.session.lastSavedAnswerCount = practiceStore.session.answers.length
     await refreshAll()
-    // 整轮完成：立刻标记，让同步尽快跟上（不阻塞弹窗/跳转）
-    sync.markDirty(0)
+    // 整轮完成：立刻推一轮（不阻塞弹窗/跳转）
+    void sync.syncImmediately()
   }
 
   return {

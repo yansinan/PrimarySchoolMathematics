@@ -22,4 +22,6 @@ export const SYNC_BASE_URL = '/sync'
 export const SYNC_PROJECT_ID = 'proj_6pYzoEk4Hx66DtWzyQ-DWA'
 
 /** 首台设备自动注册时使用的用户名（家庭单孩子场景） */
-export const SYNC_USER_NAME = '孩子'
+// 允许开发环境覆盖用户名（避免 dev 与生产同名的困扰）
+// 生产构建无此变量时回退到 '孩子'
+export const SYNC_USER_NAME = import.meta.env?.VITE_SYNC_USER_NAME || '孩子'

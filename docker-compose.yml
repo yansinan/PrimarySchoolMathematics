@@ -36,9 +36,9 @@ services:
       - HOME=/tmp
       - TZ=Asia/Shanghai
       - NODE_OPTIONS=--max-old-space-size=2048
-      # /sync 反代目标（indexDB-snapshot-sync 跑在宿主 :4010）。
-      # helix 是宿主在容器网络里的别名，靠下面的 host-gateway 解析。
-      - SYNC_SERVER_URL=http://helix:4010
+      # /sync 反代目标：dewfor 上的 indexDB-snapshot-sync（tailnet :4010）。
+      # 单一数据源，与公网 wx.z-core.cn/sync 同一份数据。
+      - SYNC_SERVER_URL=http://100.66.66.210:4010
     extra_hosts:
       - "helix:host-gateway"
     cap_drop:

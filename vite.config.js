@@ -16,9 +16,15 @@ export default defineConfig({
         // 家庭 compose 里用 SYNC_SERVER_URL=http://helix:4010 覆盖默认值。
         proxy: {
             '/sync': {
+                // 目标地址：
+                //   直连服务(http://IP:4010)  → 需要去掉 /sync 前缀
+                //   经 nginx 域名(https://sync.z-core.cn) → 必须保留 /sync 前缀
                 target: process.env.SYNC_SERVER_URL || 'http://127.0.0.1:4010',
                 changeOrigin: true,
-                rewrite: (p) => p.replace(/^\/sync/, ''),
+                secure: false,
+                rewrite: process.env.SYNC_KEEP_PREFIX === '1'
+                    ? undefined
+                    : (p) => p.replace(/^\/sync/, ''),
             },
         },
     },

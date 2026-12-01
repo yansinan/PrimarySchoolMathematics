@@ -300,3 +300,47 @@ extra_hosts:
 ## 12. 一句话验收
 
 两台设备各练几轮 → 任意一台打开都能看到对方新增的轮次、答案不丢不串、`/reset` 前有明确选择；断网时照常答题、恢复后自动补齐；console 零错误。
+
+---
+
+## 13. 同步时机（2026-12-01 修订）
+
+dr 反馈「自动同步好像没有正常同步」，要求至少两个触发点：
+**页面刷新** + **每一整段练习完成的那一刻**。
+
+### 排查结论
+
+| # | 问题 | 根因 | 处理 |
+|---|---|---|---|
+| 1 | 刷新页面不同步 | `init()` 只在练习页 / 统计抽屉 / 重置页的 `onMounted` 里调用 → 打印页、测试页永远不握手；首页还要等组件挂载 | `init()` 移到 `App.vue` 根部的 `onMounted`：**任何路由刷新都走一次 pull → merge → import → push** |
+| 2 | 同一次刷新重复握手 | App / 练习页 / 统计抽屉各调一次 `init()` → `/v1/me` 请求重复、401 噪声 | `init()` 幂等：已初始化直接返回缓存身份；注册/配对后用 `init(true)` 强制重握手 |
+| 3 | 「此刻要同步」可能被丢掉 | `syncNow()` 遇到正在跑的同步直接返回 `busy` | 改为**排队**：等上一轮结束后补跑一轮；并用 `markDirty(0)` 置上「待推送」标记 |
+| 4 | 整段练习完成只排期不推送 | 组 checkpoint 用 `markDirty(1500)`（防抖 1.5s） | 改 `syncImmediately()`：置 pending + 立刻推一轮 |
+| 5 | 同步坏了但界面毫无反应 | 状态点 `visible = configured`，凭据失效时 configured=false → **整个指示器不显示**，「需重新配对」这个红色状态永远出不来 | 改成「已配置 **或** 曾绑定过」就显示；`initialized` 参与依赖以触发重算 |
+
+### 现在的触发点
+
+| 时机 | 行为 | 代码位置 |
+|---|---|---|
+| **页面刷新 / 打开任意页面** | 立刻一轮全量同步 | `App.vue` → `useSnapshotSync().init()` |
+| **每一组练习完成（自适应 / 自定义分组）** | 立刻一轮（不等防抖） | `usePracticeSaver.saveGroupCheckpoint` / `saveManualGroupCheckpoint` |
+| **整轮练习完成** | 立刻一轮 | `usePracticeSaver.saveSessionFinal` |
+| 每答完一题 | 排期一次，4s 防抖（连答合成一次） | `usePracticeSaver.savePerQuestion` |
+| 保存出题配置 | 立刻一轮 | `Generate.addConfiguration` |
+| 切回前台 / 恢复联网 | 一轮 | SDK 内置（`visibilitychange` / `online`） |
+| 兜底 | 每 120s 一轮 | SDK 定时器 |
+
+快照永远是**全量推送**（`exportAll` → merge → push），所以某一轮没推成功也不会丢数据，下一轮会补上。
+
+### 测试
+
+`test/composables/useSnapshotSync.spec.js`（7 条）覆盖：
+刷新必同步、init 幂等、`init(true)` 强制重握手、自动同步定时器启动、
+整段完成立刻推送 + 置 pending、未绑定机器 no-op、答题防抖只排期不立即推。
+
+### 部署侧（同步服务指向）
+
+- dev 代理：`vite.config.js` 按 `SYNC_SERVER_URL` 指向同步服务；
+  `SYNC_KEEP_PREFIX=1` 时保留 `/sync` 前缀（域名反代场景），否则剥掉（直连 IP:端口 场景）
+- 生产 compose：`SYNC_SERVER_URL` 指向同步服务地址（与公网域名同一份数据）
+- `SYNC_USER_NAME` 支持用 `VITE_SYNC_USER_NAME` 覆盖，避免 dev 与生产同名
