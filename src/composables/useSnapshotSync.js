@@ -10,7 +10,7 @@
  * 阶段一约定（见 designDocs/15-PLAN-snapshot-sync.md）：
  *  - 只增不删：同步不会删除本地记录；
  *  - 首台设备用预置 projectId + 用户名自动注册，后续设备用一次性配对码加入同一用户；
- *  - 凭据存 HttpOnly cookie（storeToken:false），token 不落 JS。
+ *  - 凭据存 localStorage（storeToken:true），keyPrefix 按应用隔离，避免与 /en/ 共用 cookie。
  */
 import { ref } from 'vue'
 import { createSnapshotSync, createRequestId } from '@/sync/browser.js'
@@ -114,8 +114,11 @@ function ensureSdk() {
   sdk = createSnapshotSync({
     baseUrl: SYNC_BASE_URL,
     keyPrefix: KEY_PREFIX,
-    // cookie 模式：服务端 Set-Cookie(HttpOnly)，SDK 不把 token 写进 localStorage
-    storeToken: false,
+    // token 模式：token 存 localStorage（keyPrefix='psm.snapshotSync.' 已按应用隔离）。
+    // 不能用 cookie 模式 —— ss_device 是域名级 cookie，与 SpellWell(/en/) 共用同一个
+    // wx.z-core.cn，两边配对会互相覆盖，导致 psm 拿着英语账号的 cookie 覆盖英语快照。
+    // 服务端认证 Bearer 优先于 cookie，因此主动带 Authorization 即可各用各的账号。
+    storeToken: true,
     exportAll: exportAllForSync,
     importAll: importSnapshot,
     merge: mergeForSync,
