@@ -818,11 +818,35 @@ function toggleSfx() {
   if (sfxOn.value) playSfx('tap')   // 开启时给一声反馈
 }
 
+/**
+ * 把按钮上的焦点彻底清掉。
+ *
+ * 为什么需要：浏览器点击 `<button>` 会把 DOM 焦点留在上面，而
+ *  - Element Plus 的 `.el-button:focus` 套用 hover 配色；
+ *  - iOS Safari 还会把 `:active` / `:hover` 粘在最后点过的元素上。
+ *
+ * 换题时按钮元素是复用的（`v-for` 的 key 不变），所以焦点会跨题残留 ——
+ * 孩子看到的就是「上一次点过的那个键还按着 / 还亮着」。
+ *
+ * （原来提交时键盘会变 disabled，浏览器顺手把焦点清了；改成「反馈期键盘
+ *  仍可点」之后这个副作用就没了，于是必须显式清。）
+ */
+function blurActiveElement() {
+  if (typeof document === 'undefined') return
+  const el = document.activeElement
+  if (!el || el === document.body) return
+  // 只清按钮上的残留：弹窗、输入框的焦点不要抢
+  if (!el.closest?.('button')) return
+  try { el.blur?.() } catch { /* ignore */ }
+}
+
 // 每换一题把焦点回到第一项
 watch(currentQuestion, () => {
   optionFocusIdx.value = 0
   // 换到新题：上一题的错因条不再适用（同一题重试时 currentQuestion 不变，条会留着）
   wrongReason.value = null
+  // 上一题点过的键不能带着焦点/按下态进下一题
+  blurActiveElement()
 })
 
 /** 进入下一题；当前是最后一题时按阶段收尾 */

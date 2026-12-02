@@ -10,7 +10,7 @@
           type="primary"
           size="large"
           :disabled="disabled"
-          @click="handleNumber(num)"
+          @click="handleNumber(num, $event)"
           class="grid-btn"
         >
           {{ num }}
@@ -20,7 +20,7 @@
           size="large"
           :icon="Back"
           :disabled="disabled || !currentValue"
-          @click="handleBackspace"
+          @click="handleBackspace($event)"
           class="grid-btn bnBack"
         >
           退格
@@ -30,7 +30,7 @@
           type="primary"
           size="large"
           :disabled="disabled"
-          @click="handleNumber(0)"
+          @click="handleNumber(0, $event)"
           class="grid-btn zero-btn"
         >
           0
@@ -40,7 +40,7 @@
           type="success"
           size="large"
           :disabled="disabled || !currentValue"
-          @click="handleConfirm"
+          @click="handleConfirm($event)"
           class="grid-btn confirm-btn"
         >
           确认
@@ -80,23 +80,41 @@ const props = defineProps({
 
 const emit = defineEmits(['input', 'backspace', 'submit'])
 
-const handleNumber = (num) => {
-  playSfx('tap')
-  emit('input', (props.currentValue || '') + num)
+/**
+ * 点完主动把焦点交还给页面。
+ *
+ * 不这么做的后果：浏览器会把 DOM 焦点留在按钮上，而 Element Plus 的
+ * `.el-button:focus` 套用 hover 配色、iOS Safari 还会让 `:active` 粘住 ——
+ * 换到下一题时按钮元素是复用的，于是孩子看到「上次点的键还按着」。
+ *
+ * 只处理指针点击（`detail > 0`）：键盘（Enter/空格合成的 click）detail 为 0，
+ * 这时保留焦点，不抢键盘用户的焦点位置。
+ */
+const releaseFocus = (e) => {
+  if (!e || e.detail === 0) return
+  try { e.currentTarget?.blur?.() } catch { /* ignore */ }
 }
 
-const handleBackspace = () => {
+const handleNumber = (num, e) => {
+  playSfx('tap')
+  emit('input', (props.currentValue || '') + num)
+  releaseFocus(e)
+}
+
+const handleBackspace = (e) => {
   if (props.currentValue) {
     playSfx('keyBack')
     emit('backspace')
     emit('input', props.currentValue.slice(0, -1))
   }
+  releaseFocus(e)
 }
 
 /** 确认键：短促两声上行（随后的对/错音效会接上，不要抢戏） */
-const handleConfirm = () => {
+const handleConfirm = (e) => {
   playSfx('keyConfirm')
   emit('submit')
+  releaseFocus(e)
 }
 </script>
 

@@ -8,7 +8,7 @@
         :type="getButtonType(option)"
         size="large"
         :disabled="disabled || hasAnswered"
-        @click="handleSelect(option)"
+        @click="handleSelect(option, $event)"
         class="option-btn"
         :class="{
           'correct-option': showResult && option === correctAnswer,
@@ -25,7 +25,7 @@
       <el-button 
         type="primary" 
         size="large" 
-        @click="$emit('next')"
+        @click="handleNextClick($event)"
         plain
       >
         下一题
@@ -62,10 +62,30 @@ const getButtonType = (option) => {
   return 'default'
 }
 
-const handleSelect = (option) => {
+/**
+ * 点完主动交出焦点。
+ *
+ * 浏览器会把 DOM 焦点留在按钮上：Element Plus 的 `.el-button:focus`
+ * 会套用 hover 配色，iOS Safari 还会让 `:active` 粘住 —— 换到下一题时
+ * 按钮元素是复用的，看上去就像「上次点的那个选项还按着」。
+ *
+ * 只处理指针点击（`detail > 0`），键盘合成的 click 保留焦点。
+ */
+const releaseFocus = (e) => {
+  if (!e || e.detail === 0) return
+  try { e.currentTarget?.blur?.() } catch { /* ignore */ }
+}
+
+const handleSelect = (option, e) => {
   if (props.disabled || props.showResult) return
   playSfx('tap')
   emit('select', option)
+  releaseFocus(e)
+}
+
+const handleNextClick = (e) => {
+  emit('next')
+  releaseFocus(e)
 }
 </script>
 
