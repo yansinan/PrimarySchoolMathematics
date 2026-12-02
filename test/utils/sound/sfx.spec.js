@@ -14,6 +14,7 @@ import {
   tierForRate,
   setSfxEnabled,
   isSfxEnabled,
+  getSfxDiagnostics,
 } from '@/utils/sound/sfx'
 
 /** 统计本次测试里「启动了多少个振荡器」 */
@@ -43,15 +44,32 @@ class FakeGain {
   connect() {}
 }
 
+/** 创建过的所有假上下文，用于断言「重建」 */
+const fakeContexts = []
+
 class FakeAudioContext {
   constructor() {
     this.state = 'running'
     this.currentTime = 0
     this.destination = {}
+    this.resumeCalls = 0
+    fakeContexts.push(this)
   }
-  resume() {}
+  resume() {
+    this.resumeCalls++
+    // 真实实现里 resume() 会把状态切回 running；假实现同步切换，方便断言
+    if (this.state !== 'closed') this.state = 'running'
+    return Promise.resolve()
+  }
+  suspend() { this.state = 'suspended'; return Promise.resolve() }
+  close() { this.state = 'closed'; return Promise.resolve() }
   createOscillator() { return new FakeOscillator() }
   createGain() { return new FakeGain() }
+}
+
+/** 最近创建的那个假上下文 */
+function lastContext() {
+  return fakeContexts[fakeContexts.length - 1]
 }
 
 /** 播放并返回本次新增的音数 */
@@ -164,5 +182,75 @@ describe('音效 — 安全边界', () => {
     delete globalThis.window
     expect(() => playSfx('correct', { streak: 3 })).not.toThrow()
     expect(() => playSfx('complete', { tier: 'great' })).not.toThrow()
+  })
+})
+
+describe('音效 — AudioContext 生命周期（「用着用着没声音」的回归）', () => {
+  it('上下文被系统关成 closed 后自动重建，声音能回来', async () => {
+    await wait(80)          // 绕过 tap 的节流，确保这一次真的发声
+    playSfx('tap')
+    const dead = lastContext()
+    expect(dead).toBeTruthy()
+
+    /*
+     * iOS/iPadOS 在长时间挂起、来电、音频路由切换（蓝牙/耳机/AirPlay）、
+     * 内存压力回收之后会把 AudioContext 关成 closed，而且它**永远不会自己回来**。
+     * 原实现只在 ctx 为空时创建、之后一直复用：
+     * createOscillator 照常成功，但一个音都发不出来，开关也救不回来，
+     * 只能刷新页面 —— 正是「所有音效都没了」的形态。
+     */
+    dead.state = 'closed'
+
+    await wait(80)          // 再次绕过 tap 节流：否则 playSfx 会提前 return，根本走不到重建
+    const notes = await countNotes('tap')
+    expect(notes).toBeGreaterThan(0)
+
+    const fresh = lastContext()
+    expect(fresh).not.toBe(dead)
+    expect(fresh.state).toBe('running')
+  })
+
+  it('suspended 时自动 resume', async () => {
+    await wait(80)
+    playSfx('tap')
+    const ctx = lastContext()
+    ctx.state = 'suspended'
+    const before = ctx.resumeCalls
+
+    await wait(80)
+    playSfx('tap')
+    expect(ctx.resumeCalls).toBeGreaterThan(before)
+  })
+
+  it('iOS 的 interrupted 状态也会尝试恢复（原实现只认 suspended）', async () => {
+    await wait(80)
+    playSfx('tap')
+    // 先弄死当前上下文，逼它重建，拿到一个干净的实例
+    lastContext().state = 'closed'
+    await wait(80)
+    playSfx('tap')
+
+    const healthy = lastContext()
+    healthy.state = 'interrupted'
+    const before = healthy.resumeCalls
+
+    await wait(80)
+    playSfx('tap')
+    expect(healthy.resumeCalls).toBeGreaterThan(before)
+  })
+
+  it('getSfxDiagnostics 报出开关 / 上下文状态 / 重建次数（排查没声音用）', async () => {
+    await wait(80)
+    playSfx('tap')
+
+    const d = getSfxDiagnostics()
+    expect(d.enabled).toBe(true)
+    expect(d.contextState).toBe('running')
+    expect(d.contextCount).toBeGreaterThanOrEqual(1)
+    expect(d.lastError).toBeNull()
+
+    setSfxEnabled(false)
+    expect(getSfxDiagnostics().enabled).toBe(false)
+    setSfxEnabled(true)
   })
 })

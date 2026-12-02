@@ -49,6 +49,12 @@ const THROTTLE_MS = {
 let ctx = null
 /** 用户开关（默认开） */
 let enabled = readEnabled()
+/** 一共创建过几个 AudioContext（诊断用：>1 说明中途死过并重建了） */
+let contextCount = 0
+/** 最近一次音频错误 —— 出错一律静默吞掉的话，「没声音」就完全无从排查 */
+let lastError = null
+/** 页面级自检是否已挂（只挂一次） */
+let bootstrapped = false
 
 function readEnabled() {
   try {
@@ -64,6 +70,52 @@ export function isSfxEnabled() {
 }
 
 /**
+ * 上下文是否还能用。
+ *
+ * `closed` 是不可逆终态：iOS/iPadOS 在长时间挂起、来电、音频路由切换（蓝牙/耳机/AirPlay）、
+ * 内存压力回收之后都会落到这里，而且**不会自己恢复**。
+ */
+function isContextAlive(c) {
+  return !!c && c.state !== 'closed'
+}
+
+/** 监听上下文状态：被系统关掉就把引用丢掉，下次播放自动重建 */
+function watchContext(c) {
+  try {
+    c.onstatechange = () => {
+      if (c.state === 'closed' && ctx === c) ctx = null
+    }
+  } catch { /* 非浏览器环境 */ }
+}
+
+/** 尝试恢复上下文；resume() 是异步的，失败必须记下来 */
+function tryResume(c) {
+  try {
+    const p = c.resume()
+    if (p && typeof p.catch === 'function') p.catch((e) => { lastError = e })
+  } catch (e) {
+    lastError = e
+  }
+}
+
+/**
+ * 页面重新可见时自检一次：切后台这段时间系统大概率已经把上下文挂起/关闭了。
+ * 只在真实浏览器里挂一次；Node / 单测环境没有 document，直接跳过。
+ */
+function bootstrap() {
+  if (bootstrapped) return
+  if (typeof window === 'undefined' || typeof document === 'undefined') return
+  if (typeof document.addEventListener !== 'function') return
+  bootstrapped = true
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') return
+    if (!ctx) return
+    if (!isContextAlive(ctx)) { ctx = null; return }
+    if (ctx.state !== 'running') tryResume(ctx)
+  })
+}
+
+/**
  * 重新从存储读取开关（同步把 `psm_sfx_enabled` 写进来后调用）
  * 模块级 `enabled` 只在加载时读一次，不刷新的话界面会显示旧值。
  */
@@ -71,6 +123,9 @@ export function reloadSfxEnabled() {
   enabled = readEnabled()
   if (!enabled) {
     try { ctx?.suspend?.() } catch { /* ignore */ }
+  } else if (ctx && isContextAlive(ctx) && ctx.state !== 'running') {
+    // 另一台设备把它重新打开后，本机上下文可能还挂着，顺手唤醒
+    tryResume(ctx)
   }
   return enabled
 }
@@ -82,6 +137,28 @@ export function setSfxEnabled(on) {
   if (!enabled) {
     // 关掉时挂起上下文，彻底静音
     try { ctx?.suspend?.() } catch { /* ignore */ }
+  } else if (ctx && isContextAlive(ctx) && ctx.state !== 'running') {
+    tryResume(ctx)
+  }
+}
+
+/**
+ * 音效运行状态（诊断用）。
+ *
+ * 排查「没有声音」时最需要知道的三件事：
+ *  - 开关到底是不是关的（`enabled`）
+ *  - 上下文是什么状态（`contextState`：running 才是好的 / suspended / closed / none）
+ *  - 有没有被静默吞掉的错误（`lastError`）
+ *
+ * `contextCount > 1` 说明中途死过并重建过，属于正常自愈，但值得留意。
+ * @returns {{enabled:boolean, contextState:string, contextCount:number, lastError:string|null}}
+ */
+export function getSfxDiagnostics() {
+  return {
+    enabled,
+    contextState: ctx ? ctx.state : 'none',
+    contextCount,
+    lastError: lastError ? String(lastError?.message || lastError) : null,
   }
 }
 
@@ -89,13 +166,32 @@ function getCtx() {
   if (typeof window === 'undefined') return null
   const AC = window.AudioContext || window.webkitAudioContext
   if (!AC) return null
-  if (!ctx) {
-    try { ctx = new AC() } catch { return null }
+  bootstrap()
+
+  // 死掉的上下文必须重建。
+  // 原实现只在 ctx 为空时创建、之后永远复用：一旦被系统关成 closed，
+  // createOscillator 照样「成功」，但一个音都发不出来，而且开关也救不回来
+  // —— 表现就是「用着用着所有音效都没了，刷新才有」。
+  if (!isContextAlive(ctx)) {
+    const dead = ctx
+    ctx = null
+    if (dead) { try { dead.close?.() } catch { /* 已经是死的 */ } }
+    try {
+      ctx = new AC()
+      contextCount++
+      watchContext(ctx)
+    } catch (e) {
+      lastError = e
+      ctx = null
+      return null
+    }
   }
-  // Chrome 自动播放策略：必须在用户手势里 resume
-  if (ctx.state === 'suspended') {
-    try { ctx.resume() } catch { /* ignore */ }
-  }
+
+  // Chrome 自动播放策略 + iOS interruption：
+  // 原来只认 'suspended'，iOS 特有的 'interrupted' 被漏掉，
+  // 于是来电/切后台之后就再也恢复不了。这里只要不是 running 就尝试恢复。
+  if (ctx.state !== 'running') tryResume(ctx)
+
   return ctx
 }
 
