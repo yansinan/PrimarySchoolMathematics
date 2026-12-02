@@ -1196,3 +1196,48 @@ P0–P4 全部落地：数据层（uid 迁移、快照适配）→ 通道（反�
 - 快照上限 8MB（`questions` 已排除，按 ~250B/答案估算可存约 3 万题）；超限时面板提示。
 - DB 升到 v6 后不可降级（旧代码打开会 `VersionError`）。
 - 配置 lww 依赖设备时钟。
+
+## 26. 音效失灵与按钮「按着不弹起」（2026-12-02）
+
+dr 报的三个现象：①所有音效都没了；②界面切换后数字键焦点还留在上一次、按钮像被按着；
+③有时点击不灵，按下后把光标移出按钮再松开，按钮不回到待机态。
+
+### 26.1 根因（均为实测确认，不是推测）
+
+| # | 现象 | 根因 | 证据 |
+|---|------|------|------|
+| 1 | 所有音效没了 | `getCtx()` 只在 ctx 为空时创建，之后永远复用；只认 `suspended`。ctx 被系统关成 `closed`（iOS 长挂/来电/音频路由切换/内存压力）后，`createOscillator` 照常「成功」但一个音都发不出来，开关也救不回来 | 浏览器实测：强关 ctx 后连点 3 个键，振荡器计数 6→8→10→12、**0 报错、0 声音**；切换开关无效，仅刷新恢复 |
+| 2 | 按钮像被按着 | 浏览器点击 `<button>` 会留下 DOM 焦点；Element Plus 的 `.el-button:focus` **直接套用 hover 配色**，于是按钮点完一直「亮着」；而全项目只有 1 处 `@media (hover: hover)` 守卫，keypad/选项/数字格的 `:hover` 在触屏上会粘在最后点过的元素上 | 实测点「5」后 `activeElement` 仍是该按钮，背景 64,158,255 → **121,187,255**；把指针移开仍保持 hover 配色 |
+| 3 | 点击不灵敏 | 反馈期（答对 800ms / 答错 1500ms）整块键盘 `disabled`，点下去毫无反应；且反馈期的 Enter/空格/「下一题」直接调 `handleNext`，挂起的 `setTimeout` 没被取消 → 计时器到点**又跳一题**（一次操作跳过两道题） | 实测反馈期三个键均 `disabled:true`；修复前「答对→回车」会连跳 2 题 |
+
+### 26.2 改动
+
+| 文件 | 改动 |
+|------|------|
+| `src/utils/sound/sfx.js` | `closed` → 丢弃重建；非 `running`（含 iOS 的 `interrupted`）→ `resume`；`onstatechange` 自动置空；`visibilitychange` 回前台自检；`resume()` 失败不再静默；新增 `getSfxDiagnostics()`（开关 / 上下文状态 / 重建次数 / 最近错误） |
+| `src/styles/interaction-states.scss`（新） | 点出来的焦点不再画成 hover（`:focus:not(:focus-visible)`，且排除 `.is-disabled`）；自定义 `button` 同理。**必须在 element-plus 样式之后引入** |
+| `src/main.js` | 按上述顺序引入新样式 |
+| `NumberKeypad` / `OptionButtons` / `DigitInput` / `Practice` | 所有 `:hover` 收进 `@media (hover: hover) and (pointer: fine)`，触屏只保留 `:active` |
+| `Practice.vue` | 反馈期收尾动作改为**可取消**的 `pendingFeedback`：到点执行，用户点/按任意键立刻执行（点一下就有反应）；`handleNext` 入口统一取消防重复跳题；反馈期 keypad 不再禁用；顺手合并两段重复的 keypad/选项分支 |
+
+### 26.3 验证
+
+| 项目 | 结果 |
+|------|------|
+| `vitest run` | **392/392 PASS**（38 文件；新增 4 例锁 AudioContext 生命周期） |
+| 实测 ①点击后指针移开 | 背景 `rgb(64,158,255)` 常态蓝、`transform: none`（修复前 `rgb(121,187,255)`） |
+| 实测 ②按下→移出→抬起 | 回到常态、不残留 hover 配色 |
+| 实测 ③鼠标真悬停 | 悬停效果仍在（没把桌面端的反馈一起砍掉） |
+| 实测 ④反馈期点击 | 键盘 `disabled:false`；点一下立刻进下一题；等 1.3s **不再二次跳题** |
+| 实测 ⑤答错后点一下 | 留在本题可重试、能继续输入、1.8s 后仍在本題（不被计时器推走） |
+| 实测 ⑥ctx 被关掉 | 再点一个键 → 上下文 `made 1→2`、`state=running`，自愈 |
+| 触屏（iPad 模拟） | `(hover:none)` 命中，键盘 12 键可用，输入/反馈/重试全部正常 |
+| console | 零错误 |
+
+### 26.4 未决
+
+- iPad Safari 上「刷新后仍然没有声音」尚未定案：已排除同步把开关关掉（云端快照无 `psm_sfx_enabled` 行）、
+  排除 Service Worker 旧缓存（项目未注册 SW）、排除 AudioContext 死掉（刷新会重建）。
+  待用独立诊断页（`/tmp/sfxdiag`，对比 gain 0.045 / 0.36 / 0.30 三档）确认是**增益太小听不见**还是
+  **iPad 音频会话/静音拨片**。若为前者，需整体上调增益并给出音量档位。
+- 音效开关目前只挂在「答题卡片」右上角，准备开始页没有入口 —— 静音后家长在准备页找不到开关，待补。
