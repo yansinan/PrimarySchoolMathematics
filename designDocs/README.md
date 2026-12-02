@@ -98,14 +98,21 @@ designDocs/
 ├── 业务规划（活跃）
 │   ├── v4-PLAN-error-injection.md       v4.1 错题注入 + v4.2 L2.5 难度
 │   ├── 15-PLAN-snapshot-sync.md         多设备快照同步（可行性 + 阶段计划）
+│   ├── 16-PLAN-sfx.md                   音效丰富（成功/失败/结束）
 │   ├── 17-start-page-redesign.md        准备开始页改版 + 出题抽屉调整
 │   └── 18-PLAN-manual-groups.md         自定义练习分组 + 自评 + 进度 + 全键盘
 │
 ├── 设计图（PNG，随改动一起更新）
 │   └── mockups/{start-page,ratio-title,drawer-compact,progress}/
-└── 实施历史（参考）
-    └── IMPLEMENTATION_HISTORY.md          v2.3+v3 实施过程（合并历史）
-
+│
+├── 实施历史（参考）
+│   ├── IMPLEMENTATION_HISTORY.md          v2.3+v3 实施过程（合并历史）
+│   ├── RELEASE-v2.2.0.md / RELEASE-v2.3.0.md
+│   └── plans/                             历史实施计划（2026-06）
+│
+├── 工具（方法论）
+│   └── execplan/                          ExecPlan 方法论 + SKILL（PSM 适配版）
+│
 └── _ARCHIEVED_*.md                         已落地计划 / 报告 / smoke test（不读）
     ├── _ARCHIEVED_02-PROGRESS.md          v3 收尾前的逐行 commit 日志
     ├── _ARCHIEVED_03-PLAN-v2-roadmap.md   v2 业务路线图（已落地）
@@ -118,6 +125,10 @@ designDocs/
     ├── _ARCHIEVED_12-TODO-browser-smoke-test-v2.3.md   smoke test 清单（12/12 通过）
     └── _ARCHIEVED_13-SMOKE-TEST-REPORT-v2.3.md         smoke test 报告
 ```
+
+> **plans/ 与 execplan/ 的来历**：原为 `.hermes/`（Hermes 工具的机器级目录，一直未纳入版本管理）。
+> 2026-12-02 迁移到 x1tablet 时按「一个位置一份资产」收进仓库：项目相关的实施计划进 `plans/`，
+> 通用方法论进 `execplan/`；与机器运维相关的计划（如装 Copilot CLI）留在 helix 全局 `~/.hermes/plans/`。
 
 ---
 

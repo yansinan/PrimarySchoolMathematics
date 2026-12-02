@@ -13,7 +13,9 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:coverage": "vitest run --coverage"
+    "test:coverage": "vitest run --coverage",
+    "clean": "node scripts/clean-workspace.mjs",
+    "clean:dry": "node scripts/clean-workspace.mjs --dry-run"
   },
   "dependencies": {
     "@element-plus/icons-vue": "^2.1.0",

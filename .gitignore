@@ -11,7 +11,14 @@ docx
 setup.py
 bestpkg
 .idea
-.hermes
+.hermes/
+# 机器级缓存与 shell 配置（不属于项目资产）
+.cache/
+.npm/
+.config/
+.local/
+.yarn/
+.yarnrc
 
 
 # dependencies
@@ -64,7 +71,10 @@ lerna-debug.log*
 
 # Build artifacts for GitHub Pages (only docs/ subdir)
 # designDocs/ is for design documentation and is fully tracked
-docs/assets/
-docs/index.html
-docs/vite.svg
+docs/
+dist/
+build/
 playwright_modules_link/
+# 本机临时/备份文件
+*.bak
+*.bak.*

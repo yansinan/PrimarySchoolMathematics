@@ -1,10 +1,38 @@
 import path from "path";
+import fs from "node:fs";
 import {defineConfig} from 'vite'
 import vue from '@vitejs/plugin-vue'
 import {createHtmlPlugin} from "vite-plugin-html";
 import {viteStaticCopy} from "vite-plugin-static-copy";
 
 const srcPath = path.resolve(__dirname, 'src')
+// GitHub Pages 输出目录（构建产物，不入库）
+const docsDir = path.resolve(__dirname, 'docs')
+
+/**
+ * 构建前清空 docs/ 的旧产物。
+ *
+ * 为什么需要：viteStaticCopy 只「复制」不「删除」，每次构建的产物文件名带内容哈希，
+ * 旧文件会一直留在 docs/assets 里 —— 仓库里已经堆了 1600+ 个历史 js（373MB）。
+ * 线上只引用 index.html 指向的那一个哈希文件，其余全是垃圾。
+ */
+function cleanDocsOutDir() {
+    return {
+        name: 'psm-clean-docs-outdir',
+        apply: 'build',
+        closeBundle() {
+            // closeBundle 在 viteStaticCopy 之后跑 → 会把刚复制进去的也删掉。
+            // 所以改为在 buildStart（复制之前）清空。
+        },
+        buildStart() {
+            try {
+                fs.rmSync(docsDir, { recursive: true, force: true })
+            } catch (err) {
+                console.warn('[psm] 清理 docs 输出目录失败:', err.message)
+            }
+        },
+    }
+}
 
 export default defineConfig({
     server: {
@@ -46,6 +74,7 @@ export default defineConfig({
                 }
             }
         }),
+        cleanDocsOutDir(),
         viteStaticCopy({
             silent: true,
             targets: [
