@@ -11,10 +11,11 @@
  *  3) 触屏上 `:active` / `:hover` 会粘在最后点过的元素上（iOS Safari 尤其明显），
  *     切题/切界面之后依然亮着。
  *
- * 对策只有两条：
+ * 对策只有三条：
  *  A. 点出来的焦点不画成 hover —— 只有键盘 focus-visible 才画焦点；
- *  B. 悬停效果只在真正支持悬停的设备上生效（`@media (hover: hover)`），
- *     触屏不再粘滞。
+ *  B. 组件自己的悬停效果只在真正支持悬停的设备上生效（`@media (hover: hover)`）；
+ *  C. Element Plus 自带的 `.el-button:hover` 没有媒体守卫，在 (hover: none)
+ *     下显式压回待机配色，避免 iOS 把 `:hover` 粘在最后点过的按钮上。
  *
  * 本文件必须在 element-plus 的样式之后引入，才能在同等特异性下覆盖它。
  */
@@ -23,12 +24,36 @@
  * A. 鼠标/触摸点出来的焦点：回到按钮的常态配色。
  *    - `:not(:focus-visible)` 保证键盘用户仍然看得到焦点环；
  *    - `:not(.is-disabled)` 保证禁用态配色不被误伤（两者特异性相同，
- *      靠这里排除，而不是靠引入顺序去赌）。
+ *      靠这里排除，而不是靠引入顺序去赌）；
+ *    - `:not(:active)` 保证「按下的颜色」还在 —— 本规则特异性 0,4,0，
+ *      高于 `.el-button:active` 的 0,2,0，不排除的话按住时会显示成待机色。
  */
-.el-button:focus:not(:focus-visible):not(.is-disabled) {
+.el-button:focus:not(:focus-visible):not(.is-disabled):not(:active) {
   color: var(--el-button-text-color);
   border-color: var(--el-button-border-color);
   background-color: var(--el-button-bg-color);
+}
+
+/*
+ * B. 触屏上不要保留 hover 配色。
+ *
+ * Element Plus 自己的 `.el-button:hover` 是**没有任何媒体查询守卫**的：
+ *   .el-button:focus, .el-button:hover { background-color: var(--el-button-hover-bg-color) ... }
+ * 而 iOS Safari 会把 `:hover` 粘在最后点过的元素上 —— 手指抬起之后，
+ * 按钮停在一个比待机更亮的颜色（primary-light-9），既不像按下也不像待机。
+ *
+ * 组件里我们自己的 :hover 已经用 `@media (hover: hover)` 隔离了，但
+ * 这条是 Element Plus 的，必须在 (hover: none) 下显式压回去。
+ *
+ * `:not(:active)` 是关键：按下反馈必须保留，只清掉粘住的悬停态。
+ * 特异性 0,4,0 > `.el-button:hover` 的 0,2,0，且本文件排在其后。
+ */
+@media (hover: none) {
+  .el-button:hover:not(:active):not(.is-disabled) {
+    color: var(--el-button-text-color);
+    border-color: var(--el-button-border-color);
+    background-color: var(--el-button-bg-color);
+  }
 }
 
 /* 自定义 <button>（音效开关 / 同步状态点等）同理：点击不留焦点环 */

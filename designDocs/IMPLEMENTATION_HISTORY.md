@@ -1301,3 +1301,44 @@ dr 反馈：换题以后数字键盘上「上次点击的那个键」还留着�
 | 物理键盘 4 / 退格 / 回车 | 输入正常，不受 blur 影响 ✅ |
 | 自评弹窗打开时 | 不被换题清理抢走焦点 ✅ |
 | `vitest` | 392/392 ✅，console 零错误 |
+
+### 26.7 补修 2：触屏抬手后停在「更亮的颜色」（2026-12-03）
+
+dr 反馈：iPad 上点数字键抬手后，按钮既不是按下色也不是待机色，而是**比待机更亮**的一个色值。
+
+**原因：Element Plus 自己的 `.el-button:hover` 没有任何媒体查询守卫。**
+
+```css
+.el-button:focus, .el-button:hover { background-color: var(--el-button-hover-bg-color) }
+.el-button--primary { --el-button-hover-bg-color: var(--el-color-primary-light-3) }
+```
+
+iOS Safari 会把 `:hover` **粘**在最后点过的元素上，抬手后仍然命中 `.el-button:hover`
+→ 停在 `primary-light-3`（实测 `rgb(121,187,255)`，待机是 `rgb(64,158,255)`）。
+26.2 只把组件里**我们自己写的** `:hover` 收进了 `@media (hover: hover)`，
+这条是 Element Plus 的，没被覆盖。
+
+**顺带修掉一个被 26.2 误伤的东西**：`:focus` 复位规则特异性 0,3,0，高于
+`.el-button:active` 的 0,2,0 —— 结果是**按下的颜色也被压成待机色**，只剩 scale 反馈。
+
+**改动（`styles/interaction-states.scss`）**：
+
+| 规则 | 变化 |
+|------|------|
+| `:focus` 复位 | 补 `:not(:active)`，按住时保留 Element Plus 的按下配色 |
+| 新增 `@media (hover: none)` | `.el-button:hover:not(:active):not(.is-disabled)` 压回待机配色 |
+
+特异性 0,4,0 > `.el-button:hover` 的 0,2,0，且本文件排在 element-plus 之后。
+`:not(:active)` 保证按下反馈不被误伤；`(hover: none)` 保证桌面端不受影响。
+
+**实测**（CDP 模拟 `hover: none`，数字键）：
+
+| 状态 | 待机 | 悬停 | 按下 | 抬手后 |
+|------|------|------|------|--------|
+| 修复前 | 64,158,255 | **121,187,255** | 64,158,255（按下色被误伤） | **121,187,255** |
+| 修复后 | 64,158,255 | 64,158,255 | **51,126,204** | 64,158,255 |
+
+> 说明：headless Chrome 固定上报 `(hover: none)`，且 `Emulation.setEmulatedMedia`
+> 无法覆盖 `hover`/`pointer` 特征，因此**桌面 `(hover: hover)` 分支这一轮没能直接实测**。
+> 但新规则整段在 `@media (hover: none)` 内，对 `hover: hover` 设备不生效；
+> `:not(:active)` 是把按下色还原到 26.2 之前的行为。
