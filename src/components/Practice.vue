@@ -85,6 +85,23 @@
           <div class="start-head">
             <div class="start-title">准备开始</div>
             <div class="start-sub">今天也来练一练吧</div>
+            <!--
+              准备页也要能开关音效。
+              原来开关只挂在答题卡片的 header 上，而 header 只在
+              `currentQuestion !== null` 时渲染 —— 一旦静音，
+              家长在这一屏完全找不到入口。
+            -->
+            <div class="start-head__actions">
+              <button
+                type="button"
+                class="sfx-toggle"
+                :title="sfxOn ? '关闭音效' : '开启音效'"
+                :aria-label="sfxOn ? '关闭音效' : '开启音效'"
+                @click="toggleSfx"
+              >
+                <el-icon :size="18"><component :is="sfxOn ? Bell : Mute" /></el-icon>
+              </button>
+            </div>
           </div>
 
           <section class="start-section">
@@ -1621,7 +1638,21 @@ onMounted(async () => {
 }
 
 .start-head {
+  position: relative;
   text-align: center;
+}
+
+/*
+ * 准备页的音效开关：绝对定位在右上角，标题保持居中。
+ * 与答题卡片 header 里的是同一个控件、同一份状态（v-if 互斥，不会同时出现）。
+ */
+.start-head__actions {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .start-title {
