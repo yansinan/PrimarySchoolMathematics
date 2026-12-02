@@ -1,0 +1,37 @@
+/**
+ * 交互状态收敛：点击 / 聚焦 / 悬停
+ *
+ * 要解决的问题（dr 报的「按钮点完不恢复、像被按着」）：
+ *
+ *  1) 浏览器里点击 <button> 会把 DOM 焦点留在按钮上；
+ *  2) Element Plus 的 `.el-button:focus` 直接套用 hover 配色：
+ *       .el-button:focus, .el-button:hover { background-color: var(--el-button-hover-bg-color) ... }
+ *     → 点完之后按钮一直"亮着"，没有任何东西会把它收回去，
+ *       看起来就是「按下了没弹起」；
+ *  3) 触屏上 `:active` / `:hover` 会粘在最后点过的元素上（iOS Safari 尤其明显），
+ *     切题/切界面之后依然亮着。
+ *
+ * 对策只有两条：
+ *  A. 点出来的焦点不画成 hover —— 只有键盘 focus-visible 才画焦点；
+ *  B. 悬停效果只在真正支持悬停的设备上生效（`@media (hover: hover)`），
+ *     触屏不再粘滞。
+ *
+ * 本文件必须在 element-plus 的样式之后引入，才能在同等特异性下覆盖它。
+ */
+
+/*
+ * A. 鼠标/触摸点出来的焦点：回到按钮的常态配色。
+ *    - `:not(:focus-visible)` 保证键盘用户仍然看得到焦点环；
+ *    - `:not(.is-disabled)` 保证禁用态配色不被误伤（两者特异性相同，
+ *      靠这里排除，而不是靠引入顺序去赌）。
+ */
+.el-button:focus:not(:focus-visible):not(.is-disabled) {
+  color: var(--el-button-text-color);
+  border-color: var(--el-button-border-color);
+  background-color: var(--el-button-bg-color);
+}
+
+/* 自定义 <button>（音效开关 / 同步状态点等）同理：点击不留焦点环 */
+button:focus:not(:focus-visible) {
+  outline: none;
+}

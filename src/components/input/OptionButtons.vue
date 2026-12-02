@@ -97,9 +97,12 @@ const handleSelect = (option) => {
   box-shadow: 0 4px 12px rgba(17, 24, 39, 0.08);
 }
 
-.option-btn:hover:not(:disabled) {
-  transform: translateY(-2px);
-  box-shadow: 0 10px 22px rgba(28, 176, 246, 0.2);
+/* 悬停只在真能悬停的设备上生效：触屏会把 :hover 粘在最后点过的选项上 */
+@media (hover: hover) and (pointer: fine) {
+  .option-btn:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 22px rgba(28, 176, 246, 0.2);
+  }
 }
 
 /* 键盘焦点：用明显的描边 + 轻微放大，让孩子一眼看到当前选中项 */

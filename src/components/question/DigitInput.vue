@@ -299,9 +299,12 @@ const digitInputStyle = computed(() => ({ '--box-count': digitCount.value }))
   font-weight: 800;
 }
 
-.digit-box:hover:not(.digit-box--active):not(.digit-box--result) {
-  border-color: #93c5fd;
-  background: #f8faff;
+/* 悬停只在真能悬停的设备上生效：触屏会把 :hover 粘在最后点过的格子上 */
+@media (hover: hover) and (pointer: fine) {
+  .digit-box:hover:not(.digit-box--active):not(.digit-box--result) {
+    border-color: #93c5fd;
+    background: #f8faff;
+  }
 }
 
 .digit-value {

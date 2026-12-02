@@ -133,13 +133,9 @@ const handleConfirm = () => {
   box-sizing: border-box;
 }
 
+/* 按下反馈：:active 只在手指/鼠标按住的那一瞬间，不会粘住 */
 .grid-btn:active:not(:disabled) {
   transform: scale(0.95);
-}
-
-.grid-btn:hover:not(:disabled) {
-  transform: translateY(-1px);
-  box-shadow: 0 8px 18px rgba(28, 176, 246, 0.2);
 }
 
 .bnBack {
@@ -149,21 +145,11 @@ const handleConfirm = () => {
   font-size: 24px !important;
 }
 
-.bnBack:hover:not(:disabled) {
-  background-color: #ecf5ff !important;
-  border-color: #c6e2ff !important;
-  color: #409eff !important;
-}
-
 .zero-btn {
   background-color: #ecf5ff !important;
   border-color: #c6e2ff !important;
   color: #409eff !important;
   font-weight: bold !important;
-}
-
-.zero-btn:hover:not(:disabled) {
-  background-color: #d9ecff !important;
 }
 
 .confirm-btn {
@@ -173,12 +159,36 @@ const handleConfirm = () => {
   color: white !important;
 }
 
-.confirm-btn:hover:not(:disabled) {
-  background-color: #45b05c !important;
-}
-
 .confirm-btn:disabled {
   opacity: 0.6;
+}
+
+/*
+ * 悬停效果只在「真的能悬停」的设备上生效。
+ *
+ * 触屏（iPad Safari）会把 :hover 粘在最后点过的那个键上：
+ * 切到下一题之后那个键还抬着、还亮着，看起来就像「被按下去没弹起」。
+ * 用 hover/pointer 媒体查询把整套悬停样式隔离掉，触屏只保留 :active。
+ */
+@media (hover: hover) and (pointer: fine) {
+  .grid-btn:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow: 0 8px 18px rgba(28, 176, 246, 0.2);
+  }
+
+  .bnBack:hover:not(:disabled) {
+    background-color: #ecf5ff !important;
+    border-color: #c6e2ff !important;
+    color: #409eff !important;
+  }
+
+  .zero-btn:hover:not(:disabled) {
+    background-color: #d9ecff !important;
+  }
+
+  .confirm-btn:hover:not(:disabled) {
+    background-color: #45b05c !important;
+  }
 }
 
 .display-area {

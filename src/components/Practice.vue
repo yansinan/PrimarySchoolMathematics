@@ -486,20 +486,28 @@ const progressAnswers = computed(() => {
 const inputProps = computed(() => {
   if (!currentQuestion.value) return { disabled: true }
 
-  const baseProps = {
-    disabled: session.value.feedbackType !== null,
-    showResult: session.value.feedbackType !== null
-  }
+  const showResult = session.value.feedbackType !== null
 
   if (session.value.displayMode.input === 'keypad') {
     return {
-      ...baseProps,
+      /*
+       * 反馈期**不禁用**屏幕键盘。
+       * 原来这里 disabled = 反馈中，等于答完有 800ms（答对）/1500ms（答错）
+       * 的「死区」：孩子手指还没抬起来键盘就死了，点下去毫无反应 ——
+       * 这是「点击不灵敏」的主要来源。
+       * 现在按键仍然可点，handleInput/handleBackspace/handleSubmit 会把
+       * 反馈期的一次点击翻译成「立刻进入下一步 / 立刻清空重试」。
+       */
+      disabled: false,
+      showResult,
       currentValue: session.value.currentAnswer
     }
   }
 
   return {
-    ...baseProps,
+    // 选项模式有显式的「下一题」按钮，反馈期保持禁用，避免误当成改答案
+    disabled: showResult,
+    showResult,
     options: session.value.currentOptions,
     focusIndex: optionFocusIdx.value,
     correctAnswer: currentQuestion.value.solution,
@@ -551,7 +559,52 @@ let bsLock = false
 /** 是否启用 DigitInput 逐位输入（keypad 模式统一处理，不区分横/竖式） */
 const isKeypad = () => session.value.displayMode.input === 'keypad'
 
+/* ─────────────────────────────────────────────────────────────
+ * 反馈期收尾动作（可取消）
+ *
+ * 反馈期原本是「死区」：答对 800ms、答错 1500ms 内键盘整体 disabled，
+ * 孩子手快一点就是「点了没反应」。
+ *
+ * 而且反馈期的 Enter / 空格 / 「下一题」都直接调 handleNext，
+ * 挂起的 setTimeout 并没有被取消 —— 800ms 后计时器又跳一题，
+ * 表现为「一次操作跳过两道题」。
+ *
+ * 所以把「等一会儿要做的事」收成一个可取消的动作：
+ *  - 正常到点执行；
+ *  - 用户在反馈期内点/按任意键 → 立刻执行（点一下就有反应）。
+ * ───────────────────────────────────────────────────────────── */
+/** @type {{action: Function, timer: any}|null} */
+let pendingFeedback = null
+
+function cancelPendingFeedback() {
+  if (!pendingFeedback) return
+  clearTimeout(pendingFeedback.timer)
+  pendingFeedback = null
+}
+
+/** 排期收尾动作；重复排期时覆盖上一份，避免两个收尾动作叠加 */
+function scheduleFeedback(delayMs, action) {
+  cancelPendingFeedback()
+  pendingFeedback = {
+    action,
+    timer: setTimeout(() => {
+      pendingFeedback = null
+      action()
+    }, delayMs),
+  }
+}
+
+/** 反馈期内用户又操作了：不等计时器，立刻执行收尾 */
+function fastForwardFeedback() {
+  if (!pendingFeedback) return
+  const { action } = pendingFeedback
+  cancelPendingFeedback()
+  action()
+}
+
 const handleInput = (value) => {
+  // 反馈期：点一下 = 立刻进入下一步/立刻清空重试，而不是什么都不发生
+  if (session.value.feedbackType !== null) { fastForwardFeedback(); return }
   if (!isKeypad()) {
     session.value.currentAnswer = value
     return
@@ -579,6 +632,8 @@ const handleInput = (value) => {
  *   表现为「退格后要按两次才输入」。
  */
 const handleBackspace = (fromKeypad = false) => {
+  // 反馈期：点一下 = 立刻进入下一步/立刻清空重试
+  if (session.value.feedbackType !== null) { fastForwardFeedback(); return }
   if (!isKeypad()) {
     session.value.currentAnswer = session.value.currentAnswer.slice(0, -1)
     return
@@ -590,11 +645,17 @@ const handleBackspace = (fromKeypad = false) => {
 }
 
 const handleSelect = (option) => {
+  // 反馈期（选项模式下按钮本身是禁用的，这里兜底）
+  if (session.value.feedbackType !== null) { fastForwardFeedback(); return }
   session.value.selectedOption = option
   handleSubmit(option)
 }
 
 const handleSubmit = (answer) => {
+  // 反馈期重复提交（确认键 / 物理键盘 Enter）：不要再判一次对错，
+  // 否则同一题会被记两遍答案、并叠出两套反馈
+  if (session.value.feedbackType !== null) { fastForwardFeedback(); return }
+
   const result = processAnswer({
     answer,
     currentQuestion: currentQuestion.value,
@@ -621,7 +682,8 @@ const handleSubmit = (answer) => {
       offset: 100,
       customClass: 'feedback-message',
     })
-    setTimeout(() => handleNext(), FEEDBACK_DELAYS.correct)
+    // 到点自动进下一题；反馈期内用户点/按任意键会提前执行（见 fastForwardFeedback）
+    scheduleFeedback(FEEDBACK_DELAYS.correct, handleNext)
     return
   }
 
@@ -663,34 +725,29 @@ const handleSubmit = (answer) => {
       offset: 100,
       customClass: 'feedback-message',
     })
-    setTimeout(() => {
+    scheduleFeedback(FEEDBACK_DELAYS.wrong, () => {
       session.value.feedbackType = null
       session.value.currentAnswer = ''
       handleNext()
-    }, FEEDBACK_DELAYS.wrong)
+    })
     return
   }
 
   if (shouldAbortAssessment) {
-    setTimeout(() => {
+    scheduleFeedback(FEEDBACK_DELAYS.assessmentAbort, () => {
       session.value.feedbackType = null
       session.value.currentAnswer = ''
       completeAssessment()
-    }, FEEDBACK_DELAYS.assessmentAbort)
+    })
     return
   }
 
-  if (session.value.displayMode.input === 'keypad') {
-    setTimeout(() => {
-      session.value.feedbackType = null
-      session.value.currentAnswer = ''
-    }, FEEDBACK_DELAYS.wrong)
-  } else {
-    setTimeout(() => {
-      session.value.feedbackType = null
-      session.value.currentAnswer = ''
-    }, FEEDBACK_DELAYS.wrong)
-  }
+  // 答错但还有重试机会：到点清空输入让孩子重算，题目不清走。
+  // （原来 keypad / 选项两个分支是同一段代码，合并成一处）
+  scheduleFeedback(FEEDBACK_DELAYS.wrong, () => {
+    session.value.feedbackType = null
+    session.value.currentAnswer = ''
+  })
 }
 
 /** 选择题的键盘焦点项下标（← → 移动） */
@@ -753,6 +810,10 @@ watch(currentQuestion, () => {
 
 /** 进入下一题；当前是最后一题时按阶段收尾 */
 const handleNext = () => {
+  // 任何进入下一题的路径（自动到点 / 点键盘 / 回车 / 选项页「下一题」）
+  // 都要先撤掉挂起的反馈收尾动作，否则它到点后又跳一题 ——
+  // 这正是「一次操作跳过两道题」的来源。
+  cancelPendingFeedback()
   if (nextLocked.value) return
   nextLocked.value = true
 
@@ -1434,9 +1495,13 @@ function handleKeydown(e) {
   }
   if (!currentQuestion.value) return
 
-  // 已作答进入反馈：回车 / 空格翻到下一题
+  // 已作答进入反馈：回车 / 空格 = 立刻结束反馈（和点屏幕键盘一致）
   if (session.value.feedbackType !== null) {
-    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleNext() }
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault()
+      if (pendingFeedback) fastForwardFeedback()
+      else handleNext()
+    }
     return
   }
 
@@ -2094,10 +2159,13 @@ onMounted(async () => {
   transition: background 0.15s, color 0.15s, border-color 0.15s;
 }
 
-.sfx-toggle:hover {
-  color: #176ebf;
-  border-color: #b9d6f2;
-  background: #f4f9ff;
+/* 悬停只在真能悬停的设备上生效：触屏会把 :hover 粘在最后点过的按钮上 */
+@media (hover: hover) and (pointer: fine) {
+  .sfx-toggle:hover {
+    color: #176ebf;
+    border-color: #b9d6f2;
+    background: #f4f9ff;
+  }
 }
 
 .sfx-toggle:active {
@@ -2274,9 +2342,11 @@ onMounted(async () => {
   transition: transform 0.2s, box-shadow 0.2s;
 }
 
-.stats-fab:hover {
-  transform: scale(1.08);
-  box-shadow: 0 6px 24px rgba(64, 158, 255, 0.45);
+@media (hover: hover) and (pointer: fine) {
+  .stats-fab:hover {
+    transform: scale(1.08);
+    box-shadow: 0 6px 24px rgba(64, 158, 255, 0.45);
+  }
 }
 
 @media (max-width: 768px) {

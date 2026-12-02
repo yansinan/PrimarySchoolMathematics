@@ -4,6 +4,8 @@ import zhCn from 'element-plus/dist/locale/zh-cn.mjs'
 import "./styles/tailwind.css";
 import "./styles/shared.scss";
 import 'element-plus/dist/index.css'
+// 必须排在 element-plus 之后：点击态/焦点态要覆盖它的 `.el-button:focus` 规则
+import "./styles/interaction-states.scss";
 import ElementPlus from 'element-plus'
 import * as ElementPlusIconsVue from '@element-plus/icons-vue'
 
