@@ -374,5 +374,25 @@ export function playSfx(name, payload) {
   const throttle = THROTTLE_MS[name] ?? 70
   if (_lastPlay[name] && now - _lastPlay[name] < throttle) return
   _lastPlay[name] = now
-  try { fn(payload || {}) } catch { /* 音效失败绝不能影响答题 */ }
+  try {
+    const ac = getCtx()
+    if (!ac) return
+    if (ac.state === 'running') { fn(payload || {}); return }
+
+    /*
+     * 上下文刚从「挂起 / 被关掉后重建」里回来（iOS 切标签页、来电、
+     * 音频路由切换之后）：如果立刻排音，这一声会被系统丢掉 ——
+     * 听感就是「切回来以后第一下没声音」。
+     * 这里等 resume() 落地再发；失败就放弃这一声，下一次操作还有机会。
+     */
+    const p = ac.resume()
+    if (p && typeof p.then === 'function') {
+      p.then(() => { try { fn(payload || {}) } catch { /* ignore */ } })
+        .catch((e) => { lastError = e })
+    } else {
+      fn(payload || {})
+    }
+  } catch (e) {
+    lastError = e          // 音效失败绝不能影响答题
+  }
 }
