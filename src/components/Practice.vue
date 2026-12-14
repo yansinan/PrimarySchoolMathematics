@@ -71,7 +71,7 @@
             :is="currentInput"
             v-bind="inputProps"
             @input="handleInput"
-            @select="handleSelect"
+            @select="handleOptionSelect"
             @backspace="() => handleBackspace(true)"
             @submit="handleSubmit"
             @next="handleNext"
@@ -288,7 +288,7 @@
           </section>
 
           <div class="start-cta">
-            <el-button type="primary" size="large" class="start-btn" @click="handleStartPractice">
+            <el-button type="primary" size="large" class="start-btn" data-sfx="none" @click="handleStartPractice">
               开始练习
             </el-button>
           </div>
@@ -360,6 +360,7 @@ import { useDisplayStrategy } from '@/composables/useDisplayStrategy'  // 🆕 P
 import { FEEDBACK_DELAYS, ASSESSMENT_ABORT_WRONG_STREAK, getCommentByRate, ASSIST_LEVELS, MAX_ATTEMPT_PER_QUESTION } from '@/constants/practice'
 
 import { playSfx, isSfxEnabled, setSfxEnabled, reloadSfxEnabled, tierForRate } from '@/utils/sound/sfx'
+import { isInteractiveTarget } from '@/utils/ui/buttonFeedback'
 import { usePracticeStore } from '@/stores/practice'
 import { useStatsStore } from '@/stores/stats'
 import { storeToRefs } from 'pinia'
@@ -526,7 +527,9 @@ const inputProps = computed(() => {
     disabled: showResult,
     showResult,
     options: session.value.currentOptions,
-    focusIndex: optionFocusIdx.value,
+    // 只有键盘（← → / 回车）操作过才画虚拟焦点环。
+    // 触屏孩子不该看到“第一个选项被选中”的蓝框，换题更不能把它带过去。
+    focusIndex: optionKeyboardMode.value ? optionFocusIdx.value : -1,
     correctAnswer: currentQuestion.value.solution,
     selectedOption: session.value.selectedOption
   }
@@ -668,6 +671,12 @@ const handleSelect = (option) => {
   handleSubmit(option)
 }
 
+/** 指针点选：收起虚拟焦点环，再走正常判题 */
+const handleOptionSelect = (option) => {
+  optionKeyboardMode.value = false
+  handleSelect(option)
+}
+
 const handleSubmit = (answer) => {
   // 反馈期重复提交（确认键 / 物理键盘 Enter）：不要再判一次对错，
   // 否则同一题会被记两遍答案、并叠出两套反馈
@@ -769,6 +778,8 @@ const handleSubmit = (answer) => {
 
 /** 选择题的键盘焦点项下标（← → 移动） */
 const optionFocusIdx = ref(0)
+/** 是否已经用键盘导航过选项；false 时选项不画虚拟焦点环 */
+const optionKeyboardMode = ref(false)
 
 /**
  * 答错原因（答错时算一次，常驻显示到下一题）
@@ -843,6 +854,7 @@ function blurActiveElement() {
 // 每换一题把焦点回到第一项
 watch(currentQuestion, () => {
   optionFocusIdx.value = 0
+  optionKeyboardMode.value = false
   // 换到新题：上一题的错因条不再适用（同一题重试时 currentQuestion 不变，条会留着）
   wrongReason.value = null
   // 上一题点过的键不能带着焦点/按下态进下一题
@@ -1527,7 +1539,18 @@ function handleKeydown(e) {
   // 弹窗自己处理键盘（自评 / 汇总），练习页不抢键
   if (dialogs.evalVisible.value || dialogs.summaryVisible.value) return
   const tag = e.target?.tagName
-  if (tag === 'INPUT' || tag === 'TEXTAREA' || e.target?.isContentEditable) return
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target?.isContentEditable) return
+
+  // 焦点在按钮/链接上：Enter/空格留给浏览器原生激活（否则「焦点在音效开关上按回车」
+  // 会被这里当成提交答案）；数字/方向/退格仍要继续答题，但先移走按钮焦点，
+  // 避免虚拟焦点环和 DOM 焦点各指一个地方。
+  if (isInteractiveTarget(e.target)) {
+    if (e.key === 'Enter' || e.key === ' ' || e.key === 'Tab' || e.key === 'Escape') return
+    const focusedButton = e.target?.closest?.('button, a, [role="button"], label')
+    if (focusedButton) {
+      try { focusedButton.blur?.() } catch { /* ignore */ }
+    }
+  }
 
   // 准备界面：回车 = 点「开始练习」
   if (readyToStart.value && !currentQuestion.value) {
@@ -1558,6 +1581,8 @@ function handleKeydown(e) {
   if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
     if (!opts.length) return
     e.preventDefault()
+    optionKeyboardMode.value = true
+    if (optionFocusIdx.value < 0) optionFocusIdx.value = 0
     const dir = e.key === 'ArrowRight' ? 1 : -1
     optionFocusIdx.value = (optionFocusIdx.value + dir + opts.length) % opts.length
     playSfx('tap')
@@ -1565,11 +1590,18 @@ function handleKeydown(e) {
   }
   if (/^[1-9]$/.test(e.key)) {
     const idx = Number(e.key) - 1
-    if (idx < opts.length) { e.preventDefault(); optionFocusIdx.value = idx; playSfx('tap'); handleSelect(opts[idx]) }
+    if (idx < opts.length) {
+      e.preventDefault()
+      optionKeyboardMode.value = true
+      optionFocusIdx.value = idx
+      playSfx('tap')
+      handleSelect(opts[idx])
+    }
     return
   }
   if (e.key === 'Enter' || e.key === ' ') {
     e.preventDefault()
+    optionKeyboardMode.value = true
     playSfx('keyConfirm')
     if (opts.length) handleSelect(opts[Math.min(optionFocusIdx.value, opts.length - 1)])
     else handleSubmit()
@@ -1578,6 +1610,11 @@ function handleKeydown(e) {
 
 onMounted(() => window.addEventListener('keydown', handleKeydown))
 onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
+
+// 任何指针操作都收起「键盘虚拟焦点环」：触屏孩子不该看到上一个键盘操作留下的蓝框
+function clearOptionKeyboardMode() { optionKeyboardMode.value = false }
+onMounted(() => window.addEventListener('pointerdown', clearOptionKeyboardMode, { passive: true }))
+onUnmounted(() => window.removeEventListener('pointerdown', clearOptionKeyboardMode, { passive: true }))
 
 /**
  * 数据库升级被其他标签页占用时的提示（databaseInit 派发 psm:db-blocked）。

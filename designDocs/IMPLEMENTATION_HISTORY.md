@@ -1342,3 +1342,70 @@ iOS Safari 会把 `:hover` **粘**在最后点过的元素上，抬手后仍然�
 > 无法覆盖 `hover`/`pointer` 特征，因此**桌面 `(hover: hover)` 分支这一轮没能直接实测**。
 > 但新规则整段在 `@media (hover: none)` 内，对 `hover: hover` 设备不生效；
 > `:not(:active)` 是把按下色还原到 26.2 之前的行为。
+
+---
+
+## 27. 儿童端视口锁 + 按钮焦点/音效收敛（2026-12-14）
+
+dr 报了三类问题：① 浏览器里界面能缩放、能拖走；② 按钮焦点跨题目滞留、焦点混乱；
+③ 所有按钮的音效不统一（只有答题键响，设置/统计/生成页按钮不响）。
+
+### 27.1 根因（浏览器实测确认）
+
+| 现象 | 根因 |
+|------|------|
+| 可以捏合/双击缩放 | `index.html` 只有 `initial-scale=1.0`，没有 `maximum-scale` / `user-scalable=no`；页面没有手势守卫 |
+| 缩放后整页能拖走 | `body` 没有 `touch-action: pan-y` / `overscroll-behavior: none` / `overflow-x: clip` |
+| 选项第一项总带蓝框 | `optionFocusIdx` 默认 0，且 `focusIndex` 无条件传给 `OptionButtons`；触屏孩子没碰键盘，蓝框却每道选项题都出现，换题后跟着“留”到下一题 |
+| 焦点在按钮上按 Enter 会提交答案 | 练习页的全局 `keydown` 只排除 `INPUT/TEXTAREA`，没排除 `button`；它先 `preventDefault()`，既吞掉了按钮的原生激活，又用「虚拟选项下标」判题 |
+| 设置/统计/生成页按钮无声 | 音效只在 `NumberKeypad` / `OptionButtons` / 开始 / 部分弹窗里手写，新增按钮没有统一入口 |
+
+### 27.2 改动
+
+| 文件 | 改动 |
+|------|------|
+| `index.html` | viewport 改为 `maximum-scale=1, user-scalable=no, viewport-fit=cover`；`html/body` 加 `psm-kiosk` |
+| `src/ui/viewportLock.js`（新） | 参考 SpellWell：挡双指捏合、`gesture*`、双击第二击（控件上保留 click）、`Ctrl+滚轮`；`unlockViewport()` 供 `?zoom=1` |
+| `src/styles/viewport-lock.scss`（新） | `touch-action: pan-y`、`overscroll-behavior: none`、`overflow-x: clip`、禁选中/长按菜单；输入框恢复可选中 |
+| `src/main.js` | 默认 `installViewportLock()`；`?zoom=1` 走 `unlockViewport()`；安装全局按钮反馈 |
+| `src/utils/ui/buttonFeedback.js`（新） | 全局捕获 `click`：普通按钮播 `tap`，`data-sfx` 可覆盖/`none` 关闭；指针点击后释放按钮焦点（键盘 `detail === 0` 保留焦点） |
+| `src/components/Practice.vue` | 新增 `optionKeyboardMode`：只有键盘 ←/→/回车才画虚拟焦点环，指针操作/换题/点选都收起；全局 `keydown` 在按钮焦点上只把 Enter/空格交给原生激活，数字/方向/退格仍接管答题并先移走按钮焦点 |
+| `NumberKeypad` / `OptionButtons` | 答题键标 `data-sfx="none"`，保留原有 `tap`/`keyBack`/`keyConfirm`，避免全局再叠一声 |
+| `SelfEvaluationDialog` | 表情块标 `data-sfx="tap"`，点表情也有统一音效 |
+
+### 27.3 验证
+
+| 项目 | 结果 |
+|------|------|
+| `vitest run` | **404/404 PASS**（40 文件；新增 `test/ui/viewportLock.spec.js` 9 项、`buttonFeedback.spec.js` 3 项） |
+| `npm run build` | 通过（1537 modules） |
+| 768×1024 捏合 | CDP 触摸手势下 `visualViewport.scale` 恒 1；`?zoom=1` 基线 1 → 3.0（证明手势链路能缩放） |
+| 触摸守卫（页内 `TouchEvent`） | 双指 start/move 均 `defaultPrevented=true`；单指 move 放行；Ctrl+滚轮挡住、普通滚轮放行 |
+| 双击守卫（页内 `TouchEvent`） | 背景第二击 `defaultPrevented=true`；按钮第二击 `false`（保留 click） |
+| 按钮双击 | 2 次 click 都生效，scale 恒 1（不吞孩子的连点） |
+| 横向拖动 | `scrollX` 恒 0 |
+| 390/768/1280 | 均无横向溢出，卡片/开始按钮在容器内 |
+| 选项题初始 | `activeElement=BODY`，无任何 `option-btn--focus` 蓝框 |
+| 键盘 → / Enter | 蓝框移动到第 2 项；换题后蓝框消失 |
+| 指针点选项 | 蓝框立即消失，换题后 activeElement 仍为 BODY |
+| 焦点在音效开关上按 Enter | 只切开关（`psm_sfx_enabled 1→0`），答案数不变（修复前会走提交答案） |
+| 切完开关后按数字 / 方向键 | 焦点从按钮回到 BODY，数字正常输入、←/→ 正常移动焦点环（不会一直被按钮挡住） |
+| 音效计数（振荡器） | 数字键 2、退格 1、选项 3（tap+wrong）、下一题 2、统计 FAB 2、更多档位 2、开始 2；均未出现全局叠加的第二声 |
+
+> iOS Safari 会忽略 `user-scalable=no`，实际靠 `gesturestart` + `touch-action` + touchend 三条路径；
+> 桌面 Chrome 默认不双击缩放，因此「双击不再放大」仍需在 iPad 真机上顺手确认一次。
+>
+> 本机 Chrome 的 CDP `Input.dispatchTouchEvent` 只合成 click、不向 DOM 派发 touch 事件，
+> 所以触摸处理函数用页内 `TouchEvent` 验证；浏览器原生捏合由 meta + `touch-action` 挡住。
+
+### 27.4 生产部署（2026-12-14）
+
+- 构建：`npx vite build --base=/math/`（1537 modules；`dist/index.html` 引用 `/math/assets/index.1e23b4f6.js`）。
+- 目标：dewfor `/home/dr/workspace/amberHomework/math`（nginx 容器 `root /usr/share/nginx/html/amberHomework`）。
+- 备份与回滚：旧目录保留为 `math.bak.20261214214109`、`math.old.20261214214109`；新目录校验通过后原子换名，未删任何旧文件。
+- 线上验证（`https://wx.z-core.cn/math/`）：
+  - HTML：`psm-kiosk`、`maximum-scale=1, user-scalable=no, viewport-fit=cover`，引用新哈希资源；
+  - 768×1024：`touch-action=pan-y`、`overscroll=none`，捏合 `scale` 恒 1；
+  - `?zoom=1`：类名移除、meta 解锁，捏合 1 → 5；
+  - 选项题：初始无蓝框，←/→ 后第 2 项出现，点选后蓝框消失且 `activeElement=BODY`；
+  - 音效：数字键 2 个振荡器；焦点在音效开关上 Enter 只切开关，随后按数字正常输入且焦点回到 BODY。

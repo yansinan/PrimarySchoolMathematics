@@ -7,6 +7,7 @@
         <el-button
           v-for="num in 9"
           :key="num"
+          data-sfx="none"
           type="primary"
           size="large"
           :disabled="disabled"
@@ -18,6 +19,7 @@
         <!-- 底部一行：退格、0、确认 -->
         <el-button
           size="large"
+          data-sfx="none"
           :icon="Back"
           :disabled="disabled || !currentValue"
           @click="handleBackspace($event)"
@@ -29,6 +31,7 @@
         <el-button
           type="primary"
           size="large"
+          data-sfx="none"
           :disabled="disabled"
           @click="handleNumber(0, $event)"
           class="grid-btn zero-btn"
@@ -39,6 +42,7 @@
         <el-button
           type="success"
           size="large"
+          data-sfx="none"
           :disabled="disabled || !currentValue"
           @click="handleConfirm($event)"
           class="grid-btn confirm-btn"

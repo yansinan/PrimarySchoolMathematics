@@ -1,0 +1,32 @@
+/**
+ * 儿童端视口锁（配合 src/ui/viewportLock.js）。
+ *
+ * pan-y 只放行纵向滚动；内部答题区自己的滚动容器仍可上下滑。
+ * `?zoom=1` 由 main.js 去掉 psm-kiosk，恢复普通网页行为。
+ */
+html.psm-kiosk,
+body.psm-kiosk {
+  overscroll-behavior: none;
+}
+
+html.psm-kiosk {
+  touch-action: pan-y;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body.psm-kiosk {
+  overflow-x: clip;
+  touch-action: pan-y;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* 输入框仍要能选中、移动光标。 */
+body.psm-kiosk input,
+body.psm-kiosk textarea,
+body.psm-kiosk [contenteditable="true"] {
+  -webkit-user-select: text;
+  user-select: text;
+}

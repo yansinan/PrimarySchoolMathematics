@@ -25,6 +25,7 @@
         <div
           v-for="face in faces"
           :key="face.score"
+          data-sfx="tap"
           class="eval-face"
           :class="{ 'eval-face--selected': selectedScore === face.score }"
           @click="selectScore(face.score)"

@@ -11,6 +11,11 @@
 双设备配对 + 首绑、自动同步 + 页头状态点、重置前断开同步。
 详见 [IMPLEMENTATION_HISTORY.md](./IMPLEMENTATION_HISTORY.md) §19–§24 与 [15-PLAN-snapshot-sync.md](./15-PLAN-snapshot-sync.md)。
 
+**儿童端视口锁 + 按钮焦点/音效** ✅（2026-12-14）：
+浏览器捏合/双击缩放与整页拖动被挡（`?zoom=1` 留家长逃生口）；选项虚拟焦点环只在键盘操作时出现，
+换题/指针点选即收起；焦点在按钮上按 Enter 不再被练习页抢去提交答案；所有按钮统一音效
+（答题键保留原有专属音效，不叠声）。详见 [IMPLEMENTATION_HISTORY.md](./IMPLEMENTATION_HISTORY.md) §27。
+
 **升档方式** ✅ — 默认手动，家长点「升一档」才推进（[14-FIX-level-ladder.md](./14-FIX-level-ladder.md) §九）。
 
 **v3 架构调优** ✅ — A/B/C/D/E/F/G/H 8 大组完成，已合 ui。

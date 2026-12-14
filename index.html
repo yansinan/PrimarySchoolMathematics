@@ -1,12 +1,13 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN" class="psm-kiosk">
   <head>
     <meta charset="UTF-8" />
     <!-- <link rel="icon" type="image/svg+xml" href="/vite.svg" /> -->
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- 儿童端视口锁：挡住捏合/双击缩放。?zoom=1 由 main.js 解锁（家长/无障碍放大）。 -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <title><%= title %></title>
   </head>
-  <body>
+  <body class="psm-kiosk">
     <div id="app"></div>
     <script type="module" src="/src/main.js"></script>
   </body>

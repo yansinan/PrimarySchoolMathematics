@@ -5,6 +5,7 @@
       <el-button
         v-for="(option, index) in options"
         :key="index"
+        data-sfx="none"
         :type="getButtonType(option)"
         size="large"
         :disabled="disabled || hasAnswered"
