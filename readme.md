@@ -78,10 +78,10 @@
 
 **唯一源码**：x1tablet `~/workspace/PrimarySchoolMathematics`。dewfor 和 fa 只保留静态产物，不再保留源码副本；本仓库不再使用 Docker / docker-compose（`docker-compose.yml` 与 `dockers/` 子模块已删除）。
 
-- **开发**：直接在 x1tablet 宿主机运行 `yarn dev`（或 `npm run dev`），端口固定 8080。UI 改动必须在 Chrome 上实测（详见 `AGENTS.md`）。
-- **测试**：`npm test`（vitest）。PWA 静态断言见 `test/pwa-assets.spec.js`。
-- **构建**：在 x1tablet 执行 `npm run build:math`（`vite build --base=/math/`）。不要在 dewfor 上构建（内存约 905MB，会 OOM）。
-- **双机发布**：`npm run deploy`（即 `scripts/deploy-psm.sh`）依次跑测试、构建、rsync 到：
+- **开发**：直接在 x1tablet 宿主机运行 `node node_modules/vite/bin/vite.js --host 0.0.0.0`（有 yarn/npm 时也可 `yarn dev`），端口固定 8080。UI 改动必须在 Chrome 上实测（详见 `AGENTS.md`）。
+- **测试**：`node node_modules/vitest/vitest.mjs run`（x1tablet 没有 npm；PWA 静态断言见 `test/pwa-assets.spec.js`）。
+- **构建**：在 x1tablet 执行 `node node_modules/vite/bin/vite.js build --base=/math/`（有 npm 时等价 `npm run build:math`）。不要在 dewfor 上构建（内存约 905MB，会 OOM）。
+- **双机发布**：`bash scripts/deploy-psm.sh`（有 npm 时可 `npm run deploy`）依次跑测试、构建、rsync 到：
   - dewfor: `/home/dr/workspace/amberHomework/math`
   - fa: `/home/dr/workspace/amberHomework/math`
 

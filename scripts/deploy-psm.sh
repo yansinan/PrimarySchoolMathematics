@@ -33,13 +33,13 @@ for arg in "$@"; do
 done
 
 if [ "$RUN_TESTS" = 1 ]; then
-  echo "== npm test =="
-  npm test
+  echo "== vitest =="
+  node node_modules/vitest/vitest.mjs run
 fi
 
 if [ "$DO_BUILD" = 1 ]; then
-  echo "== npm run build:math =="
-  npm run build:math
+  echo "== vite build --base=/math/ =="
+  node node_modules/vite/bin/vite.js build --base=/math/
 fi
 
 for f in index.html manifest.webmanifest icons/icon-180.png icons/icon-192.png icons/icon-512.png icons/icon.svg; do

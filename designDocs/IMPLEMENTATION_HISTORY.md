@@ -1453,7 +1453,7 @@ dr 报了三类问题：① 浏览器里界面能缩放、能拖走；② 按钮
 
 - 源码只保留 x1tablet `~/workspace/PrimarySchoolMathematics`；dewfor / fa 只留静态产物。
 - 删除 PSM 容器：dewfor `primarySchoolMathematics`、x1tablet `psm-web`；仓库删除 `docker-compose.yml` 与 `dockers/` 子模块。
-- 构建统一在 x1tablet 宿主机 `npm run build:math`；dewfor 不再 build。
-- 新增 `scripts/deploy-psm.sh`（`npm run deploy`）：测试 → 构建 → rsync 到 dewfor 与 fa 的 `/home/dr/workspace/amberHomework/math` → 停止本仓库 dev server。
+- 构建统一在 x1tablet 宿主机 `node node_modules/vite/bin/vite.js build --base=/math/`；dewfor 不再 build。
+- 新增 `scripts/deploy-psm.sh`（`bash scripts/deploy-psm.sh`）：测试 → 构建 → rsync 到 dewfor 与 fa 的 `/home/dr/workspace/amberHomework/math` → 停止本仓库 dev server。
 - PWA 资源随 dist 发布到两台；nginx `/math/manifest.webmanifest` 精确 location 保留正确 MIME。
 - 技能沉淀：发布到 mcpChores 的 `devops/pwa-installable`、`devops/primary-school-mathematics`（含部署脚本与 PWA 验证脚本）。
