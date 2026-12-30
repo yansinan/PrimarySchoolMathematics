@@ -69,7 +69,7 @@
 
   yarn build:github # 为了部署github pages
 
-  yarn build:math # 生产环境（base=/math/）
+  yarn build:math # 生成 /math/ 静态包（生产现为源码挂载，不依赖此步）
 ```
 
 > 打包完成后,为了github page部署,前端静态资源会复制一份到`docs`文件夹
@@ -101,7 +101,8 @@
 - 入口 `index.html` 声明 `manifest.webmanifest`、`apple-touch-icon` 与 iOS `apple-mobile-web-app-capable` 等 meta。
 - 图标资源在 `public/icons/`：`icon.svg` 源文件 + `icon-180.png` / `icon-192.png` / `icon-512.png`（不透明 PNG，512 适配 maskable 安全区）。
 - `display=standalone`，`start_url`/`scope`/图标均为相对路径，支持子路径部署，不依赖 Service Worker。
-- 生产环境由 dewfor nginx `/math/` 反代到本机挂载源码的 Vite dev 服务（`PSM_BASE=/math/`）；改源码即生效，不再复制静态构建产物。`.webmanifest` 的 `application/manifest+json; charset=utf-8` 由 Vite 中间件保证。
+- 生产环境由 dewfor nginx `/math/` 反代到本机挂载源码的 Vite dev 服务：`docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d`，容器挂载仓库源码与 `node_modules`，以 `--base=/math/` 监听 `127.0.0.1:4012`。改源码即生效，不再 build 或复制 `amberHomework/math`。
+- `.webmanifest` 的 `application/manifest+json; charset=utf-8` 由 Vite 中间件保证。
 
 ## 技术栈 | Tech Stack
 - Vue 3
