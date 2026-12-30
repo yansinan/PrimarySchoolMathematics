@@ -14,7 +14,7 @@
           </div>
           <div class="header-right">
             <div class="streak-badge" v-if="session.streak > 0">🔥 {{ session.streak }}</div>
-            <SyncIndicator @open="statsStore.openDrawer()" />
+            <SyncIndicator @open="statsStore.openDrawer('sync')" />
             <button
               type="button"
               class="sfx-toggle"
@@ -92,6 +92,7 @@
               家长在这一屏完全找不到入口。
             -->
             <div class="start-head__actions">
+              <SyncIndicator @open="statsStore.openDrawer('sync')" />
               <button
                 type="button"
                 class="sfx-toggle"

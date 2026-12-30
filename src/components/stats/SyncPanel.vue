@@ -98,7 +98,7 @@ import { Connection } from '@element-plus/icons-vue'
 import { useSnapshotSync } from '@/composables/useSnapshotSync'
 import { SYNC_STATUS_LABELS, syncStatusLabel, syncStatusTone } from '@/sync/labels.js'
 const sync = useSnapshotSync()
-const { status, identity, configured, busy, syncAvailable, snapshotBytes } = sync
+const { status, identity, configured, busy, pending, syncAvailable, snapshotBytes } = sync
 
 const label = computed(() => syncStatusLabel(status.value?.state))
 const tagType = computed(() => {
@@ -165,9 +165,15 @@ async function onPair() {
     return
   }
   try {
-    await sync.enrollWithPairingCode(code)
+    const result = await sync.enrollWithPairingCode(code)
     pairCode.value = ''
-    ElMessage.success('已加入同步账号')
+    if (result?.syncResult?.state === 'synced') {
+      ElMessage.success('配对成功，正在刷新页面…')
+      // 同步已把云端数据导入本机，整页刷新让主界面按最新画像重算（否则停在评估页）
+      setTimeout(() => window.location.reload(), 600)
+    } else {
+      ElMessage.warning('配对成功，但首次同步未完成，请稍后点「立即同步」')
+    }
   } catch (e) {
     showError(e, '配对失败（可能已过期）')
   }

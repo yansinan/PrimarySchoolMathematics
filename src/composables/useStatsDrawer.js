@@ -24,7 +24,9 @@ export function useStatsDrawer() {
 
   // ── Drawer 可见性（C 层委托，V 不直接写 store） ──
   const drawerVisible = computed(() => statsStore.drawerVisible)
+  const drawerSection = computed(() => statsStore.drawerSection)
   function toggleDrawer(v) { statsStore.drawerVisible = v }
+  function clearDrawerSection() { statsStore.drawerSection = null }
 
   // ── Store 只读数据 ──
   const loading = computed(() => statsStore.loading)
@@ -99,6 +101,7 @@ export function useStatsDrawer() {
 
   return {
     isDrawerOpen, toggleDrawer, loading, aggregatedStats, overallAccuracyPercent,
+    drawerSection, clearDrawerSection,
     sessions, sessionStats, accuracyTrend, operatorBreakdown, allAnswers,
     openSessionDetail,
     refreshAll: refreshAllDrawer,

@@ -119,6 +119,9 @@ function ensureSdk() {
     // wx.z-core.cn，两边配对会互相覆盖，导致 psm 拿着英语账号的 cookie 覆盖英语快照。
     // 服务端认证 Bearer 优先于 cookie，因此主动带 Authorization 即可各用各的账号。
     storeToken: true,
+    // 与 easy-tts 一致：强制 Bearer，不探测域名级 ss_device cookie。
+    // 同域下还有 SpellWell(/en/) 等应用共用 cookie，探测会把别的应用的账号认成本机的。
+    detectCookieSession: false,
     exportAll: exportAllForSync,
     importAll: importSnapshot,
     merge: mergeForSync,
@@ -249,10 +252,25 @@ async function enrollWithPairingCode(code) {
     pairingCode: String(code || '').trim().toUpperCase(),
     deviceName: deviceName(),
   })
-  await init()
   writeLocal(USER_ID_KEY, result?.user?.id || '1')
+  // App 启动时 init() 已经把 initialized 置 true 且 configured=false；
+  // 这里不能再调用 init()（幂等会直接返回），否则配对后既拿不到身份也不会同步。
+  let me = null
+  try {
+    me = await s.me()
+  } catch { /* 身份展示失败不影响已落盘的 token */ }
+  identity.value = me || {
+    user: result?.user,
+    device: result?.device,
+    projectId: result?.projectId,
+  }
+  initialized.value = true
   refreshConfigured()
-  return result
+  // 配对成功立刻做首次全量同步（pull → merge → import）：
+  // 新设备靠这一步把云端的画像/练习记录拉下来，否则主界面会停在评估页。
+  const syncResult = await syncNow()
+  maybeAutoStart()
+  return { ...result, syncResult }
 }
 
 /** 手动同步一轮：pull → merge → import → push */

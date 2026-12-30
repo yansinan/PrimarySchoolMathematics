@@ -1408,8 +1408,14 @@ dr 报了三类问题：① 浏览器里界面能缩放、能拖走；② 按钮
   - 768×1024：`touch-action=pan-y`、`overscroll=none`，捏合 `scale` 恒 1；
   - `?zoom=1`：类名移除、meta 解锁，捏合 1 → 5；
   - 选项题：初始无蓝框，←/→ 后第 2 项出现，点选后蓝框消失且 `activeElement=BODY`；
-  - 音效：数字键 2 个振荡器；焦点在音效开关上 Enter 只切开关，随后按数字正常输入且焦点回到 BODY。
+- 音效：数字键 2 个振荡器；焦点在音效开关上 Enter 只切开关，随后按数字正常输入且焦点回到 BODY。
 
+### 27.5 新设备配对刷新与同步入口（2026-12-20）
+
+- `useSnapshotSync.enrollWithPairingCode`：配对后不再调用幂等的 `init()`，改为取 `/v1/me` 身份、置 `initialized`、立即 `await syncNow()`（pull → merge → import）并启动自动同步；首次绑定采用云端快照与配置。
+- `SyncPanel.onPair`：首次同步 `synced` 后提示并整页 `location.reload()`，主界面按同步到的画像进入「准备开始」而不是停在评估页；失败时保留面板引导手动「立即同步」。
+- 与 easy-tts 对齐：`detectCookieSession:false` 强制 Bearer；右上角 `SyncIndicator` 常驻（未启用显示灰色），对话框打开统计抽屉后滚动到 `sync-section`（题库开始页与答题页均有点击入口）。
+- 浏览器实测（vite 8080 + mock /sync 4010，全新 Chrome profile）：未启用点击圆点 → 抽屉 `scrollTop=171` 且 `sync-section` 在视口内；输入配对码 → mock 收到 enroll/pull/push → 页面自动刷新 → 从「能力评估 0/5」变为「准备开始 Lv.3」，同步点变绿；刷新后再次点击仍能定位到同步面板；无控制台错误。
 ---
 
 ## 28. PWA 主屏幕安装与数学图标（2026-12-30）
@@ -1440,3 +1446,14 @@ dr 报了三类问题：① 浏览器里界面能缩放、能拖走；② 按钮
 | nginx | `nginx -t` 通过并 reload；`/math/` 为静态 `root amberHomework; try_files ...` |
 
 **说明**：中途曾把生产改为反代挂载源码的容器（`psm-prod` + `docker-compose.prod.yml`），按 dr 要求已回退到原静态部署；该容器、覆盖文件和临时回滚包均已删除。
+
+---
+
+## 29. 发布流程收口：源码单点 + 静态双机（2026-12-30）
+
+- 源码只保留 x1tablet `~/workspace/PrimarySchoolMathematics`；dewfor / fa 只留静态产物。
+- 删除 PSM 容器：dewfor `primarySchoolMathematics`、x1tablet `psm-web`；仓库删除 `docker-compose.yml` 与 `dockers/` 子模块。
+- 构建统一在 x1tablet 宿主机 `npm run build:math`；dewfor 不再 build。
+- 新增 `scripts/deploy-psm.sh`（`npm run deploy`）：测试 → 构建 → rsync 到 dewfor 与 fa 的 `/home/dr/workspace/amberHomework/math` → 停止本仓库 dev server。
+- PWA 资源随 dist 发布到两台；nginx `/math/manifest.webmanifest` 精确 location 保留正确 MIME。
+- 技能沉淀：发布到 mcpChores 的 `devops/pwa-installable`、`devops/primary-school-mathematics`（含部署脚本与 PWA 验证脚本）。

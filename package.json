@@ -16,7 +16,8 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "clean": "node scripts/clean-workspace.mjs",
-    "clean:dry": "node scripts/clean-workspace.mjs --dry-run"
+    "clean:dry": "node scripts/clean-workspace.mjs --dry-run",
+    "deploy": "bash scripts/deploy-psm.sh"
   },
   "dependencies": {
     "@element-plus/icons-vue": "^2.1.0",

@@ -32,6 +32,8 @@ export const useStatsStore = defineStore('stats', {
     //   所有答题历史而非仅本轮 adaptiveAnswers
     allAnswers: [],
     drawerVisible: false,
+    // 打开抽屉时要定位到的区块（如 'sync'）；null 表示回到顶部
+    drawerSection: null,
     loading: false
   }),
 
@@ -105,12 +107,14 @@ export const useStatsStore = defineStore('stats', {
       this.drawerVisible = !this.drawerVisible
     },
 
-    openDrawer() {
+    openDrawer(section = null) {
+      this.drawerSection = section
       this.drawerVisible = true
     },
 
     closeDrawer() {
       this.drawerVisible = false
+      this.drawerSection = null
     },
   }
 })

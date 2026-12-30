@@ -74,6 +74,22 @@
 
 > 打包完成后,为了github page部署,前端静态资源会复制一份到`docs`文件夹
 
+## 开发、构建与发布（当前流程）
+
+**唯一源码**：x1tablet `~/workspace/PrimarySchoolMathematics`。dewfor 和 fa 只保留静态产物，不再保留源码副本；本仓库不再使用 Docker / docker-compose（`docker-compose.yml` 与 `dockers/` 子模块已删除）。
+
+- **开发**：直接在 x1tablet 宿主机运行 `yarn dev`（或 `npm run dev`），端口固定 8080。UI 改动必须在 Chrome 上实测（详见 `AGENTS.md`）。
+- **测试**：`npm test`（vitest）。PWA 静态断言见 `test/pwa-assets.spec.js`。
+- **构建**：在 x1tablet 执行 `npm run build:math`（`vite build --base=/math/`）。不要在 dewfor 上构建（内存约 905MB，会 OOM）。
+- **双机发布**：`npm run deploy`（即 `scripts/deploy-psm.sh`）依次跑测试、构建、rsync 到：
+  - dewfor: `/home/dr/workspace/amberHomework/math`
+  - fa: `/home/dr/workspace/amberHomework/math`
+
+  发布脚本会在成功后停止本仓库的 dev server；`--skip-tests`、`--no-build`、`--keep-dev` 可跳过对应步骤。
+- **发布后验证**：`https://wx.z-core.cn/math/` 首页 200；`/math/manifest.webmanifest` 为 `application/manifest+json; charset=utf-8`；180/192/512 图标 200 且尺寸正确；两台静态目录内容一致。
+- **收尾**：开发/发布结束及时关闭 dev server；清理临时文件、旧备份和 `dist/`、`docs/` 等构建垃圾（需要时重新构建）。
+- **不再使用容器**：dewfor 的 `primarySchoolMathematics`、x1tablet 的 `psm-web` 等 PSM 容器已删除；以后只走宿主机 build + 静态发布。
+
 ## 多设备同步 | Multi-device sync
 
 练习数据默认只在本机 IndexedDB。想让同一孩子在多台设备间自动合并，接自建的
@@ -81,7 +97,7 @@
 
 1. **同步服务**：宿主 `:4010` 跑起 `indexDB-snapshot-sync`（`docker compose up -d`）。
 2. **同源反代**：`vite.config.js` 已配 `/sync` → `SYNC_SERVER_URL`（默认 `http://127.0.0.1:4010`）。
-   家庭部署 `docker compose up -d` 会带 `SYNC_SERVER_URL=http://helix:4010`（见 `docker-compose.yml`）。
+   开发时由 Vite proxy 提供；生产由 nginx 根级 `/sync/` 反代到本机 `127.0.0.1:4010`。
 3. **首台设备**：打开「练习统计」抽屉 → 底部「多设备同步」→「启用同步」。
    预置 projectId 在 `src/sync/config.js`（已固定绑定本项目），不必手输。
 4. **第二台设备**：主设备点「生成配对码」，另一台在面板里输入配对码，即加入同一账号。
@@ -101,7 +117,7 @@
 - 入口 `index.html` 声明 `manifest.webmanifest`、`apple-touch-icon` 与 iOS `apple-mobile-web-app-capable` 等 meta。
 - 图标资源在 `public/icons/`：`icon.svg` 源文件 + `icon-180.png` / `icon-192.png` / `icon-512.png`（不透明 PNG，512 适配 maskable 安全区）。
 - `display=standalone`，`start_url`/`scope`/图标均为相对路径，支持子路径部署，不依赖 Service Worker。
-- 生产环境为 dewfor nginx `/math/`，静态目录 `/home/dr/workspace/amberHomework/math`；构建使用 `--base=/math/`，`.webmanifest` 的 `application/manifest+json; charset=utf-8` 由 nginx 精确 location 与 Vite dev/preview 中间件保证。
+- 生产环境为 dewfor nginx `/math/`，静态目录 `/home/dr/workspace/amberHomework/math`；fa 同步一份 `/home/dr/workspace/amberHomework/math`。构建使用 `--base=/math/`，`.webmanifest` 的 `application/manifest+json; charset=utf-8` 由 nginx 精确 location 与 Vite dev/preview 中间件保证。
 
 ## 技术栈 | Tech Stack
 - Vue 3

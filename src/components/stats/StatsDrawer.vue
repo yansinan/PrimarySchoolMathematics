@@ -207,8 +207,10 @@
       </template>
 
       <!-- ── 多设备同步（独立于「有没有练习记录」：空库也要能启用/配对） ── -->
-      <el-divider />
-      <SyncPanel />
+      <div ref="syncSectionRef" class="sync-section">
+        <el-divider />
+        <SyncPanel />
+      </div>
     </div>
 
     <!-- ── Session detail drawer (nested) ── -->
@@ -238,7 +240,8 @@ const {
   overallAccuracyPercent, sessions, sessionStats, accuracyTrend,
   operatorBreakdown, allAnswers,
   openSessionDetail, refreshAll, loadAllAnswers, openDrawer,
-  exportData, importData, formatDate, formatDuration
+  exportData, importData, formatDate, formatDuration,
+  drawerSection, clearDrawerSection,
 } = useStatsDrawer()
 
 // ── 多设备同步（C 层）：身份恢复 + 面板状态 ──
@@ -253,6 +256,7 @@ const { weaknessByNumber, strengthByNumber, midByNumber, strongLevels, weakLevel
 
 const trendChartRef = ref(null)
 const operatorChartRef = ref(null)
+const syncSectionRef = ref(null)
 const exporting = ref(false)
 
 const accuracyClass = computed(() => {
@@ -364,6 +368,10 @@ async function handleOpen() {
     void snapshotSync.init()
     await nextTick()
     rebuildCharts()
+    if (drawerSection.value === 'sync') {
+      syncSectionRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      clearDrawerSection()
+    }
   } catch (err) {
     console.error('[StatsDrawer] handleOpen failed:', err)
   }

@@ -1,15 +1,15 @@
 <!--
-  页头同步状态点（只在已绑定同步时显示）
+  页头同步状态点（同步可用时始终显示，未启用也能点开同步设置）
   - 颜色：绿=已同步 / 蓝=同步中 / 橙=离线或待推送 / 红=需重新配对
-  - 点击打开练习统计抽屉（同步面板在那里）
+  - 点击打开练习统计抽屉并滚动到同步设置
 -->
 <template>
-  <el-tooltip v-if="visible" :content="label" placement="bottom" :show-after="200">
+  <el-tooltip v-if="visible" :content="hint" placement="bottom" :show-after="200">
     <button
       type="button"
       class="sync-indicator"
       :class="`sync-indicator--${tone}`"
-      :aria-label="label"
+      :aria-label="hint"
       @click="$emit('open')"
     >
       <el-icon :size="16"><Connection /></el-icon>
@@ -26,19 +26,12 @@ import { syncStatusLabel, syncStatusTone } from '@/sync/labels.js'
 
 defineEmits(['open'])
 
-const { status, configured, syncAvailable, initialized, hasBoundBefore } = useSnapshotSync()
+const { status, syncAvailable } = useSnapshotSync()
 
-/**
- * 什么时候显示状态点：
- *  - 已配置 → 显示（绿/蓝/橙/红）
- *  - 曾经绑定过但现在拿不到身份（cookie 失效 / 服务不可达）→ **也要显示**，
- *    否则用户看到「什么都没有」，根本不知道同步坏了（原实现 configured=false 就隐藏，
- *    「需重新配对」这个红色状态永远显示不出来）
- */
-// initialized 参与依赖：init() 之后 hasBoundBefore() 才可能有值，
-// 那时 configured 往往仍是 false（凭据失效），需要靠 initialized 触发重算
-const visible = computed(() => syncAvailable && (configured.value || (initialized.value && hasBoundBefore())))
+// 与 easy-tts 一致：同步入口常驻，未启用时也显示（灰色），点击进同步设置配对
+const visible = computed(() => syncAvailable)
 const label = computed(() => syncStatusLabel(status.value?.state))
+const hint = computed(() => `${label.value} · 点击打开同步设置`)
 const tone = computed(() => syncStatusTone(status.value?.state, status.value?.pending))
 </script>
 
