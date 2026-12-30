@@ -1412,9 +1412,9 @@ dr 报了三类问题：① 浏览器里界面能缩放、能拖走；② 按钮
 
 ---
 
-## 28. PWA 主屏幕安装 + 生产改挂载源码（2026-12-30）
+## 28. PWA 主屏幕安装与数学图标（2026-12-30）
 
-**目标**：iOS Safari 添加到主屏幕后 standalone、显示四则运算数学图标；生产不再部署静态构建产物，改为挂载源码直接运行。
+**目标**：iOS Safari 添加到主屏幕后 standalone、显示四则运算数学图标；生产保持 dewfor nginx 静态部署（`amberHomework/math`），不引入容器。
 
 ### 28.1 变更总览
 
@@ -1425,19 +1425,18 @@ dr 报了三类问题：① 浏览器里界面能缩放、能拖走；② 按钮
 | 图标 | `public/icons/icon.svg` + 180/192/512 PNG | 品牌蓝渐变 + 白色圆角卡片 + 蓝/绿/橙/红四则运算符号，512 位于 maskable 安全区 |
 | MIME | `vite.config.js` | dev/preview 中间件为 `.webmanifest` 设置 `application/manifest+json; charset=utf-8` |
 | 静态测试 | `test/pwa-assets.spec.js` | 断言 head、manifest 相对路径/standalone、图标尺寸与不透明 RGB |
-| 生产运行 | `docker-compose.prod.yml` + nginx `static-app.conf` | 源码 + `node_modules` 挂载进 `psm-prod`（node:24-alpine），Vite `--base=/math/` 监听 `127.0.0.1:4012`；nginx `^~ /math/` 反代，HMR 可用 |
+| 生产部署 | nginx `static-app.conf` + `amberHomework/math` | `vite build --base=/math/` 产物同步到 dewfor `/home/dr/workspace/amberHomework/math`；nginx `/math/` 静态服务，并新增 `/math/manifest.webmanifest` 精确 location 返回正确 MIME |
 | 源码基线 | `production` 分支 | 以 x1tablet `fix/audio-and-button-states` 10830c5 为基线合入 PWA，保留 kiosk/音效；移除误入的 `playwright-chromium` |
-| 清理 | `amberHomework/math*` | 删除全部静态副本与旧备份；仅留一份回滚包 `backup/math-static-20261230-221258.tar.gz` |
+| 清理 | `amberHomework/math*` | 删除全部旧备份，仅保留当前一份静态部署目录 |
 
 ### 28.2 验证结果
 
 | 验证 | 结果 |
 |------|------|
 | `vitest run` | 41 files / 407 tests PASS |
-| 生产 `https://wx.z-core.cn/math/`（x1tablet Chrome headless） | 200；head 8 项齐全，`psm-kiosk` 保留，应用正常渲染，`[vite] connected.` |
+| 生产 `https://wx.z-core.cn/math/`（x1tablet Chrome headless） | 200；head 8 项齐全，`psm-kiosk` 保留，应用正常渲染 |
 | manifest | 200 / `application/manifest+json; charset=utf-8`，`display=standalone` |
 | 图标 | 180/192/512 均 200 `image/png`，尺寸 180/192/512 |
-| 源码服务器 | `127.0.0.1:4012/math/` 200，源码（/math/src/main.js）直出，改源码即热更新，无需 build |
-| nginx | `nginx -t` 通过并 reload |
+| nginx | `nginx -t` 通过并 reload；`/math/` 为静态 `root amberHomework; try_files ...` |
 
-**说明**：之前的静态目录 `/home/dr/workspace/amberHomework/math` 是 nginx 旧部署路径，不是项目源码；现已改为反代源码挂载服务并删除重复副本。
+**说明**：中途曾把生产改为反代挂载源码的容器（`psm-prod` + `docker-compose.prod.yml`），按 dr 要求已回退到原静态部署；该容器、覆盖文件和临时回滚包均已删除。
