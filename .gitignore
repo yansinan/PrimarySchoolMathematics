@@ -11,10 +11,7 @@ docx
 setup.py
 bestpkg
 .idea
-# 项目级技能随仓库维护；其余 .hermes 本地状态忽略
-.hermes/*
-!.hermes/skills/
-!.hermes/skills/**
+.hermes/
 
 # 机器级缓存与 shell 配置（不属于项目资产）
 .cache/

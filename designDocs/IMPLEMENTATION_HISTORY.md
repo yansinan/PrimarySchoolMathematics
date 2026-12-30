@@ -1456,4 +1456,4 @@ dr 报了三类问题：① 浏览器里界面能缩放、能拖走；② 按钮
 - 构建统一在 x1tablet 宿主机 `node node_modules/vite/bin/vite.js build --base=/math/`；dewfor 不再 build。
 - 新增 `scripts/deploy-psm.sh`（`bash scripts/deploy-psm.sh`）：测试 → 构建 → rsync 到 dewfor 与 fa 的 `/home/dr/workspace/amberHomework/math` → 停止本仓库 dev server。
 - PWA 资源随 dist 发布到两台；nginx `/math/manifest.webmanifest` 精确 location 保留正确 MIME。
-- 技能沉淀：`devops/pwa-installable` 发布到 mcpChores（含 PWA 验证脚本）；`primary-school-mathematics` 是本仓库的项目技能，放在 `.hermes/skills/`，不发布到 MCP（含部署脚本）。
+- 技能沉淀：`devops/pwa-installable` 发布到 mcpChores（含 PWA 验证脚本）；`primary-school-mathematics` 是本仓库的项目技能，放在 `skills/`，不发布到 MCP（含部署脚本）。

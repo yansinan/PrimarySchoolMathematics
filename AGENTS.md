@@ -25,4 +25,4 @@
 - 发布用 `bash scripts/deploy-psm.sh`（`scripts/deploy-psm.sh` 用 node 直调 vitest/vite，不依赖 npm/容器）：测试 → 构建 → rsync 静态产物到 dewfor 与 fa 的 `/home/dr/workspace/amberHomework/math` → 停止本仓库 dev server。
 - 开发/验证完成后及时关闭 dev server；清理临时文件、旧备份和构建垃圾。
 - 细节见 readme.md「开发、构建与发布（当前流程）」。
-- 项目技能在 `.hermes/skills/primary-school-mathematics/`，随仓库维护，不发布到 MCP。
+- 项目技能在 `skills/primary-school-mathematics/`，随仓库维护，不发布到 MCP。

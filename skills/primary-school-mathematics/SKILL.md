@@ -13,7 +13,7 @@ metadata:
 
 # PrimarySchoolMathematics 开发与发布
 
-> 项目技能：随本仓库维护，**不发布到 MCP**。部署脚本同步放在仓库 `scripts/deploy-psm.sh`。
+> 项目技能：位于仓库 `skills/primary-school-mathematics/`，随本仓库维护，**不发布到 MCP**，任何 agent 都可直接读取。部署脚本同步放在仓库 `scripts/deploy-psm.sh`。
 
 ## 当前架构（2026-12-30 收口）
 
