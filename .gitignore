@@ -67,4 +67,6 @@ lerna-debug.log*
 docs/assets/
 docs/index.html
 docs/vite.svg
+docs/manifest.webmanifest
+docs/icons/
 playwright_modules_link/

@@ -60,7 +60,7 @@
   yarn dev
 ```
 
-启动成功后访问 `http://127.0.0.1:1101` 即可。
+启动成功后访问 `http://127.0.0.1:8080` 即可。
 
 打包
 
@@ -68,9 +68,18 @@
   yarn build
 
   yarn build:github # 为了部署github pages
+
+  yarn build:math # 生产环境（base=/math/）
 ```
 
 > 打包完成后,为了github page部署,前端静态资源会复制一份到`docs`文件夹
+
+## 添加到主屏幕 | PWA
+
+- 入口 `index.html` 声明 `manifest.webmanifest`、`apple-touch-icon` 与 iOS `apple-mobile-web-app-capable` 等 meta。
+- 图标资源在 `public/icons/`：`icon.svg` 源文件 + `icon-180.png` / `icon-192.png` / `icon-512.png`（不透明 PNG，512 适配 maskable 安全区）。
+- `public/` 下的文件会原样进入构建产物；`display=standalone`，`start_url`/`scope`/图标均为相对路径，支持子路径部署，不依赖 Service Worker。
+- 生产环境为 dewfor 上的 nginx `/math/`，静态目录 `/home/dr/workspace/amberHomework/math`；`.webmanifest` 的 `application/manifest+json; charset=utf-8` 由 nginx 与 Vite dev/preview 中间件共同保证。
 
 ## 技术栈 | Tech Stack
 - Vue 3

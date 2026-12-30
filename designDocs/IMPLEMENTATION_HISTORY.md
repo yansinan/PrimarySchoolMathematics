@@ -801,3 +801,35 @@ practiceStore.currentDifficultyIdx = adaptiveEngine.value.difficultyIdx  // 取 
 | `npx vitest run` | 105/105 PASS ✅ |
 | 浏览器模块加载 | 6 个导出函数全部正确解析 ✅ |
 | 端到端答题测试 | 答错 `938-246=__`，`getWrongAnswers()` 正确返回 1 条记录 ✅ |
+
+
+---
+
+## 17. PWA 主屏幕安装与数学图标（2026-12-30）
+
+**目标**：iOS Safari「添加到主屏幕」后以 standalone 运行，并显示自定义数学图标。
+
+### 17.1 变更总览
+
+| 变更 | 文件 / 位置 | 说明 |
+|------|-------------|------|
+| 入口 head | `index.html` | 增加 iOS/Android standalone meta、`apple-mobile-web-app-title`、`theme-color`、manifest、apple-touch-icon、SVG favicon |
+| manifest | `public/manifest.webmanifest` | `display=standalone`，`start_url`/`scope` 均为 `./`，图标相对 manifest 路径；无 Service Worker |
+| 图标 | `public/icons/icon.svg` 及 180/192/512 PNG | 品牌蓝渐变背景 + 白色圆角卡片 + 蓝/绿/橙/红四则运算符号（+ − × ÷），512 内容位于 maskable 安全区 |
+| MIME | `vite.config.js` | dev/preview 中间件为 `.webmanifest` 设置 `application/manifest+json; charset=utf-8` |
+| 构建脚本 | `package.json` | 新增 `build:math`（`--base=/math/`） |
+| 静态测试 | `test/pwa-assets.spec.js` | 断言 head、manifest 相对路径/standalone、图标尺寸与不透明 RGB |
+| 生产部署 | dewfor `/home/dr/workspace/amberHomework/math` + nginx `static-app.conf` | 因生产构建（含 kiosk/音效）比本仓库 ui 分支新，只注入 PWA 文件与 head 标签，未重打包覆盖；nginx 增加 `/math/manifest.webmanifest` 精确 location |
+
+### 17.2 验证结果
+
+| 验证 | 结果 |
+|------|------|
+| `vitest run` | 7 files / 108 tests PASS |
+| 生产 `https://wx.z-core.cn/math/`（x1tablet Google Chrome headless） | head 8 项齐全，应用正常渲染；manifest 200 / `application/manifest+json; charset=utf-8` |
+| 生产图标 | 180/192/512 均 200 `image/png`，尺寸 180/192/512 |
+| 生产 manifest | `display=standalone`，`start_url`/`scope` 解析到 `/math/` |
+| dev 服务器 | manifest 200 且 Content-Type 带 charset，资源 200 |
+| 本机构建 | dewfor 内存不足（~905MB）Vite build OOM；生产未重打包，避免回退到旧源码 |
+
+**注意**：本仓库 ui 分支停留在 2026-06；生产 math 构建包含更新的 kiosk/音效等特性。后续从仓库重新构建并覆盖生产前，需先确认源码已包含这些特性。

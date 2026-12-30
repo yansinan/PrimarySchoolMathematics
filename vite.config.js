@@ -6,6 +6,27 @@ import {viteStaticCopy} from "vite-plugin-static-copy";
 
 const srcPath = path.resolve(__dirname, 'src')
 
+// .webmanifest 的 MIME 由静态服务器按扩展名给出时缺少 charset；
+// 在 dev / preview 的静态服务之前显式设置，sirv 会保留已有 Content-Type。
+function webmanifestContentType() {
+    const apply = (req, res, next) => {
+        if (req.url && req.url.split('?')[0].endsWith('.webmanifest')) {
+            res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8')
+        }
+        next()
+    }
+    return {
+        name: 'webmanifest-content-type',
+        configureServer(server) {
+            server.middlewares.use(apply)
+        },
+        configurePreviewServer(server) {
+            server.middlewares.use(apply)
+        },
+    }
+}
+
+
 export default defineConfig({
     server: {
         port: 8080, // 指定开发服务器端口
@@ -22,6 +43,7 @@ export default defineConfig({
         }
     },
     plugins: [
+        webmanifestContentType(),
         vue(),
         createHtmlPlugin({
             inject: {
