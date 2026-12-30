@@ -89,6 +89,7 @@
 - **发布后验证**：`https://wx.z-core.cn/math/` 首页 200；`/math/manifest.webmanifest` 为 `application/manifest+json; charset=utf-8`；180/192/512 图标 200 且尺寸正确；两台静态目录内容一致。
 - **收尾**：开发/发布结束及时关闭 dev server；清理临时文件、旧备份和 `dist/`、`docs/` 等构建垃圾（需要时重新构建）。
 - **不再使用容器**：dewfor 的 `primarySchoolMathematics`、x1tablet 的 `psm-web` 等 PSM 容器已删除；以后只走宿主机 build + 静态发布。
+- **项目技能**：本仓库自带 `.hermes/skills/primary-school-mathematics/`（项目级，随仓库维护，**不发布到 MCP**）；发布脚本在 `scripts/deploy-psm.sh`。
 
 ## 多设备同步 | Multi-device sync
 
