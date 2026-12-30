@@ -10,6 +10,7 @@
     "preview:github": "vite preview --base=/PrimarySchoolMathematics/",
     "build": "vite build",
     "build:suiyan": "VITE_SYNC_ENABLED=0 vite build --base=/demo/psm/",
+    "build:math": "VITE_SYNC_ENABLED=0 vite build --base=/math/",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",

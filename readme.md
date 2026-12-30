@@ -68,6 +68,8 @@
   yarn build
 
   yarn build:github # 为了部署github pages
+
+  yarn build:math # 生产环境（base=/math/）
 ```
 
 > 打包完成后,为了github page部署,前端静态资源会复制一份到`docs`文件夹
@@ -93,6 +95,13 @@
 - 静态部署（GitHub Pages / 演示站）没有 `/sync`，构建脚本已设 `VITE_SYNC_ENABLED=0`，面板显示「当前部署未启用同步」。
 - 同步服务数据在 `indexDB-snapshot-sync/data/`（`auth.json` + `projects/<projectId>/<namespace>/snapshot.json`），请纳入备份（Timeshift / rsync）。
 - 快照上限 8MB；`questions` 是派生缓存，不参与同步。
+
+## 添加到主屏幕 | PWA
+
+- 入口 `index.html` 声明 `manifest.webmanifest`、`apple-touch-icon` 与 iOS `apple-mobile-web-app-capable` 等 meta。
+- 图标资源在 `public/icons/`：`icon.svg` 源文件 + `icon-180.png` / `icon-192.png` / `icon-512.png`（不透明 PNG，512 适配 maskable 安全区）。
+- `display=standalone`，`start_url`/`scope`/图标均为相对路径，支持子路径部署，不依赖 Service Worker。
+- 生产环境由 dewfor nginx `/math/` 反代到本机挂载源码的 Vite dev 服务（`PSM_BASE=/math/`）；改源码即生效，不再复制静态构建产物。`.webmanifest` 的 `application/manifest+json; charset=utf-8` 由 Vite 中间件保证。
 
 ## 技术栈 | Tech Stack
 - Vue 3
